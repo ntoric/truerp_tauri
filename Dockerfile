@@ -26,6 +26,9 @@ COPY . .
 # runtime in the standalone server.
 ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# Public backend origin shown to bot/MCP clients in Developer settings.
+ARG NEXT_PUBLIC_MCP_URL=
+ENV NEXT_PUBLIC_MCP_URL=$NEXT_PUBLIC_MCP_URL
 RUN npm run build
 
 FROM node:20-alpine AS runner

@@ -84,9 +84,16 @@ function purposeOf(c: OAuthClient): Purpose {
   return 'custom'
 }
 
-const MCP_BASE = (process.env.NEXT_PUBLIC_MCP_URL || 'http://localhost:8089').replace(/\/+$/, '')
+// Public origin of the backend, which serves /mcp and /api/v1/oauth/*.
+// NEXT_PUBLIC_MCP_URL is baked at build time; without it, fall back to the
+// origin of an absolute API_BASE, else the local dev backend.
+const MCP_BASE = (
+  process.env.NEXT_PUBLIC_MCP_URL ||
+  (API_BASE.startsWith('http') ? API_BASE.replace(/\/api\/v1\/?$/, '') : 'http://localhost:7077')
+).replace(/\/+$/, '')
 
 function tokenUrl(): string {
+  if (process.env.NEXT_PUBLIC_MCP_URL) return `${MCP_BASE}/api/v1/oauth/token`
   const base = API_BASE.startsWith('http')
     ? API_BASE
     : `${typeof window !== 'undefined' ? window.location.origin : ''}${API_BASE}`
