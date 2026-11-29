@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { apiFetch } from '@/hooks/useAuth'
+import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageSkeleton from '@/components/layout/PageSkeleton'
 import SummaryStat from '@/components/widgets/SummaryStat'
@@ -25,7 +25,7 @@ import {
   bankAccountIdForApi,
   defaultBankAccountSelection,
 } from '@/hooks/useBankAccounts'
-import { ArrowLeft, CalendarDays, HandCoins, Plus, Sparkles, Trash2, Wallet } from 'lucide-react'
+import { ArrowLeft, Ban, CalendarDays, HandCoins, Pencil, Plus, Sparkles, Trash2, Wallet } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import BrandLoader from '@/components/BrandLoader'
 
@@ -82,6 +82,11 @@ interface StaffAdvance {
   bank_account?: { account_name: string } | null
   status: string
   notes: string
+  reference?: string
+  recovered_by_payroll_id?: string | null
+  cancel_reason?: string
+  cancelled_at?: string
+  cancelled_by?: string
 }
 
 interface StaffDeduction {
@@ -155,7 +160,15 @@ const ADVANCE_BADGES: Record<string, string> = {
   pending: 'bg-yellow-100 text-yellow-700',
   partial: 'bg-blue-100 text-blue-700',
   recovered: 'bg-green-100 text-green-700',
+  cancelled: 'bg-gray-100 text-gray-500 line-through',
 }
+
+// An advance is locked once any of it has been recovered (manually or by payroll).
+function isAdvanceLocked(a: StaffAdvance) {
+  return a.status !== 'pending' || a.recovered_amount > 0 || !!a.recovered_by_payroll_id
+}
+
+const ADVANCE_MANAGE_ROLES = new Set(['owner', 'super_admin', 'admin', 'manager'])
 
 function formatSalaryType(t: string) {
   if (t === 'daily') return 'Daily'
@@ -185,6 +198,20 @@ export default function StaffDetailPage() {
 
   const { accounts: bankAccounts, primaryAccount } = useBankAccounts()
   const { confirm, confirmDialog } = useConfirmDialog()
+  const { user } = useAuth()
+  const canManageAdvance = ADVANCE_MANAGE_ROLES.has(user?.role || '')
+  const [editingAdvance, setEditingAdvance] = useState<StaffAdvance | null>(null)
+  const [editAdvanceSaving, setEditAdvanceSaving] = useState(false)
+  const [editAdvanceForm, setEditAdvanceForm] = useState({
+    amount: '',
+    advance_date: '',
+    paid_from: CASH_IN_HAND_ACCOUNT,
+    reason: '',
+    notes: '',
+  })
+  const [cancellingAdvance, setCancellingAdvance] = useState<StaffAdvance | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelSaving, setCancelSaving] = useState(false)
   const [staff, setStaff] = useState<Staff | null>(null)
   const [payrolls, setPayrolls] = useState<Payroll[]>([])
   const [advances, setAdvances] = useState<StaffAdvance[]>([])
@@ -310,7 +337,8 @@ export default function StaffDetailPage() {
   const totalSalaryPaid = payrolls
     .filter((p) => p.status !== 'cancelled')
     .reduce((sum, p) => sum + (p.paid_amount || (p.status === 'paid' ? p.net_salary : 0)), 0)
-  const totalAdvancePending = advances.reduce((sum, a) => sum + (a.pending_amount || 0), 0)
+  const activeAdvances = advances.filter((a) => a.status !== 'cancelled')
+  const totalAdvancePending = activeAdvances.reduce((sum, a) => sum + (a.pending_amount || 0), 0)
 
   const openExtraDialog = () => {
     setExtraForm({
@@ -413,6 +441,108 @@ export default function StaffDetailPage() {
     }
   }
 
+  const fetchAdvances = useCallback(async () => {
+    try {
+      const [advanceRes, balanceRes] = await Promise.all([
+        apiFetch(`/staff/advances?staff_id=${staffId}`),
+        apiFetch(`/staff/${staffId}/balance`),
+      ])
+      if (advanceRes.ok) {
+        const data = await advanceRes.json()
+        setAdvances(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [])
+      }
+      if (balanceRes.ok) setStaffBalance(await balanceRes.json())
+    } catch (err) {
+      console.error(err)
+    }
+  }, [staffId])
+
+  const openEditAdvance = (a: StaffAdvance) => {
+    setEditingAdvance(a)
+    setEditAdvanceForm({
+      amount: String(a.amount ?? ''),
+      advance_date: (a.advance_date || '').slice(0, 10),
+      paid_from: a.bank_account_id || CASH_IN_HAND_ACCOUNT,
+      reason: a.reason || '',
+      notes: a.notes || '',
+    })
+  }
+
+  const handleEditAdvance = async () => {
+    if (!editingAdvance) return
+    const amount = parseFloat(editAdvanceForm.amount)
+    if (!editAdvanceForm.advance_date) {
+      notifyError('Advance date is required')
+      return
+    }
+    if (!amount || amount <= 0) {
+      notifyError('Enter a valid advance amount')
+      return
+    }
+    setEditAdvanceSaving(true)
+    try {
+      const res = await apiFetch(`/staff/advances/${editingAdvance.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          amount,
+          advance_date: new Date(editAdvanceForm.advance_date).toISOString(),
+          expected_recovery_date: editingAdvance.expected_recovery_date || null,
+          reason: editAdvanceForm.reason.trim(),
+          payment_mode: editAdvanceForm.paid_from === CASH_IN_HAND_ACCOUNT ? 'cash' : 'bank_transfer',
+          bank_account_id: bankAccountIdForApi(editAdvanceForm.paid_from),
+          reference: editingAdvance.reference || '',
+          notes: editAdvanceForm.notes.trim(),
+        }),
+      })
+      if (res.ok) {
+        notifySuccess(`Advance ${editingAdvance.advance_number} updated`)
+        setEditingAdvance(null)
+        fetchAdvances()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to update advance')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to update advance')
+    } finally {
+      setEditAdvanceSaving(false)
+    }
+  }
+
+  const openCancelAdvance = (a: StaffAdvance) => {
+    setCancellingAdvance(a)
+    setCancelReason('')
+  }
+
+  const handleCancelAdvance = async () => {
+    if (!cancellingAdvance) return
+    if (!cancelReason.trim()) {
+      notifyError('Reason is required to cancel an advance')
+      return
+    }
+    setCancelSaving(true)
+    try {
+      const res = await apiFetch(`/staff/advances/${cancellingAdvance.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: cancelReason.trim() }),
+      })
+      if (res.ok) {
+        notifySuccess(`Advance ${cancellingAdvance.advance_number} cancelled`)
+        setCancellingAdvance(null)
+        fetchAdvances()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel advance')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel advance')
+    } finally {
+      setCancelSaving(false)
+    }
+  }
+
   const handleDeleteExtra = async (extra: StaffExtra) => {
     if (!(await confirm({
       title: 'Delete extra amount?',
@@ -477,7 +607,7 @@ export default function StaffDetailPage() {
             hint={formatSalaryType(staff.salary_type)}
           />
           <SummaryStat label="Total Salary Paid" value={formatCurrency(totalSalaryPaid)} hint={`${payrolls.length} payroll records`} />
-          <SummaryStat tone="warning" label="Advance Pending" value={formatCurrency(totalAdvancePending)} hint={`${advances.length} advances`} />
+          <SummaryStat tone="warning" label="Advance Pending" value={formatCurrency(totalAdvancePending)} hint={`${activeAdvances.length} advances`} />
           <Card>
             <CardContent className="p-4">
               <p className="text-sm font-medium text-gray-500">Contact</p>
@@ -663,6 +793,7 @@ export default function StaffDetailPage() {
                   <TableHead className="text-right">Pending</TableHead>
                   <TableHead>Mode</TableHead>
                   <TableHead>Status</TableHead>
+                  {canManageAdvance && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -686,12 +817,42 @@ export default function StaffDetailPage() {
                       >
                         {a.status.toUpperCase()}
                       </span>
+                      {a.status === 'cancelled' && (a.cancel_reason || a.cancelled_by) && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {a.cancel_reason}
+                          {a.cancel_reason && a.cancelled_by ? ' · ' : ''}
+                          {a.cancelled_by ? `by ${a.cancelled_by}` : ''}
+                        </p>
+                      )}
                     </TableCell>
+                    {canManageAdvance && (
+                      <TableCell className="whitespace-nowrap text-right">
+                        {!isAdvanceLocked(a) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openEditAdvance(a)}
+                          >
+                            <Pencil className="mr-1 h-4 w-4" /> Edit
+                          </Button>
+                        )}
+                        {!isAdvanceLocked(a) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                            onClick={() => openCancelAdvance(a)}
+                          >
+                            <Ban className="mr-1 h-4 w-4" /> Cancel
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {advances.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="px-4 py-4">
+                    <TableCell colSpan={canManageAdvance ? 9 : 8} className="px-4 py-4">
                       <PremiumEmpty compact icon={HandCoins} title="No advances recorded" hint="Salary advances given will appear here." />
                     </TableCell>
                   </TableRow>
@@ -1150,6 +1311,109 @@ export default function StaffDetailPage() {
               <Button variant="outline" onClick={() => setRedeemingExtra(null)} disabled={redeemSaving}>Cancel</Button>
               <Button onClick={handleRedeemExtra} disabled={redeemSaving}>
                 {redeemSaving ? 'Paying...' : 'Pay Out'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={editingAdvance !== null} onOpenChange={(open) => { if (!open && !editAdvanceSaving) setEditingAdvance(null) }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit Advance {editingAdvance?.advance_number}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4">
+              <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Advance Date *</Label>
+                  <Input
+                    type="date"
+                    value={editAdvanceForm.advance_date}
+                    onChange={(e) => setEditAdvanceForm({ ...editAdvanceForm, advance_date: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Amount *</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editAdvanceForm.amount}
+                    onChange={(e) => setEditAdvanceForm({ ...editAdvanceForm, amount: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Paid From *</Label>
+                <Select
+                  value={editAdvanceForm.paid_from}
+                  onValueChange={(v) => setEditAdvanceForm({ ...editAdvanceForm, paid_from: v })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={CASH_IN_HAND_ACCOUNT}>Cash in-hand</SelectItem>
+                    {bankAccounts
+                      .filter((acc) => acc.is_active || acc.id === editingAdvance?.bank_account_id)
+                      .map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.account_name}
+                          {account.bank_name ? ` (${account.bank_name})` : ''}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Reason</Label>
+                <Input
+                  value={editAdvanceForm.reason}
+                  onChange={(e) => setEditAdvanceForm({ ...editAdvanceForm, reason: e.target.value })}
+                  placeholder="Advance salary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Notes</Label>
+                <Input
+                  value={editAdvanceForm.notes}
+                  onChange={(e) => setEditAdvanceForm({ ...editAdvanceForm, notes: e.target.value })}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                The Staff Advance expense and the cash/bank entry are updated to match. Advances that have been recovered, even partly, can&apos;t be edited.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingAdvance(null)} disabled={editAdvanceSaving}>Close</Button>
+              <Button onClick={handleEditAdvance} disabled={editAdvanceSaving}>
+                {editAdvanceSaving ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={cancellingAdvance !== null} onOpenChange={(open) => { if (!open && !cancelSaving) setCancellingAdvance(null) }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Cancel Advance {cancellingAdvance?.advance_number}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600">
+                The advance of <span className="font-medium">{formatCurrency(cancellingAdvance?.amount || 0)}</span> will be
+                voided. Its expense and the {cancellingAdvance?.bank_account?.account_name ? `${cancellingAdvance.bank_account.account_name} bank` : 'cash'} entry
+                will be reversed, and it will no longer be deducted from salary.
+              </p>
+              <div className="space-y-2">
+                <Label>Reason *</Label>
+                <Input
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Entered by mistake"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCancellingAdvance(null)} disabled={cancelSaving}>Keep Advance</Button>
+              <Button variant="destructive" onClick={handleCancelAdvance} disabled={cancelSaving || !cancelReason.trim()}>
+                {cancelSaving ? 'Cancelling...' : 'Cancel Advance'}
               </Button>
             </DialogFooter>
           </DialogContent>

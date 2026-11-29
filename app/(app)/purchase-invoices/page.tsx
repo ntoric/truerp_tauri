@@ -54,6 +54,7 @@ import {
 } from '@/lib/a4LabelSheets'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
 import BrandLoader from '@/components/BrandLoader'
+import PrintInvoiceDialog, { type PrintInvoiceTarget } from '@/components/PrintInvoiceDialog'
 
 const THERMAL_LABEL_DIMENSIONS: Record<BarcodeLabelSize, { width: number; height: number }> = {
   '1inch': { width: 25.4, height: 15 },
@@ -120,6 +121,7 @@ export default function PurchaseInvoicesPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const [selectedBills, setSelectedBills] = useState<Set<string>>(new Set())
   const [labelModal, setLabelModal] = useState<string | null>(null)
+  const [printTarget, setPrintTarget] = useState<PrintInvoiceTarget | null>(null)
   const [labelConfig, setLabelConfig] = useState({
     paperSize: 'a4' as string,
     sheetPreset: '48.5x25.4' as A4LabelSheetPresetKey,
@@ -965,6 +967,14 @@ export default function PurchaseInvoicesPage() {
                                   Edit
                                 </Link>
                               </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  setPrintTarget({ documentType: 'purchase_bill', documentId: bill.id, documentNumber: bill.bill_number })
+                                }
+                              >
+                                <Printer className="mr-2 h-4 w-4" />
+                                Print Invoice
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handlePrintLabels(bill.id)}>
                                 <Printer className="mr-2 h-4 w-4" />
                                 Print Labels
@@ -1182,6 +1192,7 @@ export default function PurchaseInvoicesPage() {
       />
 
       {confirmDialog}
+      <PrintInvoiceDialog target={printTarget} onClose={() => setPrintTarget(null)} />
     </DashboardLayout>
   )
 }

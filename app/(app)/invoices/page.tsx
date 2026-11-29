@@ -31,7 +31,7 @@ import {
 } from '@/lib/printDocument'
 import { runWithExportProgress } from '@/lib/exportProgress'
 import { displayAdditionalChargeRows } from '@/lib/additionalCharges'
-import { Plus, Search, FileText, Download, MoreVertical, Edit, X, Trash2, Eye, Loader2, Package, BarChart3, ChevronUp, ChevronDown, ArrowUpDown, Gift } from 'lucide-react'
+import { Plus, Search, FileText, Download, MoreVertical, Edit, X, Trash2, Eye, Printer, Loader2, Package, BarChart3, ChevronUp, ChevronDown, ArrowUpDown, Gift } from 'lucide-react'
 import { DEFAULT_PAGE_SIZE } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
@@ -40,6 +40,7 @@ import PremiumEmpty from '@/components/ui/premium-empty'
 import BulkCreateProductsDialog from '@/components/BulkCreateProductsDialog'
 import type { LoyaltySettings } from '@/lib/loyalty-types'
 import BrandLoader from '@/components/BrandLoader'
+import PrintInvoiceDialog, { type PrintInvoiceTarget } from '@/components/PrintInvoiceDialog'
 
 interface Invoice {
   id: string
@@ -145,6 +146,7 @@ export default function InvoicesPage() {
   const pageSize = DEFAULT_PAGE_SIZE
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [printTarget, setPrintTarget] = useState<PrintInvoiceTarget | null>(null)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [previewData, setPreviewData] = useState<any>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -788,6 +790,14 @@ export default function InvoicesPage() {
                                 <Eye className="mr-2 h-4 w-4" />
                                 Preview
                               </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  setPrintTarget({ documentType: 'invoice', documentId: inv.id, documentNumber: inv.invoice_number })
+                                }
+                              >
+                                <Printer className="mr-2 h-4 w-4" />
+                                Print
+                              </DropdownMenuItem>
                               <DropdownMenuItem asChild>
                                 <Link href={`/invoices/create?id=${inv.id}`} className="flex items-center">
                                   <Edit className="mr-2 h-4 w-4" />
@@ -1119,6 +1129,7 @@ export default function InvoicesPage() {
 
       {confirmDialog}
       {cancelReasonDialog}
+      <PrintInvoiceDialog target={printTarget} onClose={() => setPrintTarget(null)} />
     </DashboardLayout>
   )
 }

@@ -56,6 +56,7 @@ import {
   ArrowsLeftRight,
   Crown,
   CreditCard,
+  DeviceMobile,
 } from '@phosphor-icons/react'
 import { canManageUsers, isSuperAdmin } from '@/lib/roles'
 
@@ -251,6 +252,7 @@ export const navItems: NavItem[] = [
   },
   { name: 'Notifications', href: '/notifications', icon: Bell, accent: '#d97706' },
   { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490', superAdminOnly: true },
+  { name: 'Shop App', href: '/shop-app', icon: DeviceMobile, accent: '#be123c', superAdminOnly: true },
   { name: 'Support Requests', href: '/support-requests', icon: Ticket, accent: '#be123c', superAdminOnly: true },
   { name: 'Notification Center', href: '/notification-center', icon: BellRinging, accent: '#ea580c', superAdminOnly: true },
   { name: 'Announcements', href: '/announcements', icon: FlagBanner, accent: '#7c3aed', superAdminOnly: true },

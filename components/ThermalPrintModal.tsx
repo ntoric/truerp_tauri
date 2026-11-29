@@ -18,7 +18,7 @@ import { Printer, X, Eye, Loader2 } from 'lucide-react'
 interface ThermalPrintModalProps {
   isOpen: boolean
   onClose: () => void
-  documentType: 'invoice' | 'expense'
+  documentType: 'invoice' | 'expense' | 'purchase_bill'
   documentId: string
   documentNumber: string
 }

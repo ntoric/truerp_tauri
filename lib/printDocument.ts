@@ -1,5 +1,6 @@
 import { apiFetch } from '@/hooks/useAuth'
 import {
+  desktopPrintPDF,
   desktopPrintThermal,
   desktopSavePDF,
   hasNativePrinting,
@@ -12,6 +13,7 @@ import {
 import { logoUrlToEscPosBase64 } from '@/lib/thermalEscPos'
 
 export type InvoicePrintMode = 'a4' | 'thermal'
+export type PrintableDocumentType = 'invoice' | 'expense' | 'purchase_bill'
 
 export interface PrintSettingsSnapshot {
   invoice_print_mode: InvoicePrintMode
@@ -60,7 +62,7 @@ export async function fetchPrintSettings(): Promise<PrintSettingsSnapshot> {
 }
 
 export async function fetchDocumentPrint(options: {
-  documentType: 'invoice' | 'expense'
+  documentType: PrintableDocumentType
   documentId: string
   mode?: InvoicePrintMode | ''
   printSize?: ThermalPrintSize
@@ -510,7 +512,7 @@ export async function printThermalContent(options: {
  * otherwise download A4 PDF (no printer).
  */
 export async function printDocument(options: {
-  documentType: 'invoice' | 'expense'
+  documentType: PrintableDocumentType
   documentId: string
   mode?: InvoicePrintMode | ''
   printSize?: ThermalPrintSize
@@ -544,6 +546,97 @@ export async function printDocument(options: {
     : `${options.documentType}_${options.documentId}.pdf`
   await downloadPdfBase64(payload.pdf_base64, filename)
   return payload
+}
+
+/**
+ * Send an A4 PDF to a printer: desktop prints natively to the configured
+ * document printer; browsers open the PDF in a hidden frame and show the
+ * print dialog (falling back to a new tab when the frame can't print).
+ */
+export async function printPdfBase64(
+  pdfBase64: string,
+  options?: { title?: string; printerName?: string; paperSize?: string }
+): Promise<void> {
+  if (!pdfBase64) throw new Error('Print service did not return a PDF page')
+  const title = options?.title || 'TruERP Document'
+
+  if (isDesktopApp()) {
+    const ok = await desktopPrintPDF(
+      pdfBase64,
+      options?.printerName || '',
+      title,
+      null,
+      options?.paperSize || 'a4'
+    )
+    if (ok) return
+    // No native PDF printing — save the file so the user can print it.
+    await downloadPdfBase64(pdfBase64, `${title.replace(/[^\w\-]+/g, '_')}.pdf`)
+    return
+  }
+
+  const blob = new Blob([base64ToUint8Array(pdfBase64)], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  await new Promise<void>((resolve) => {
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('title', title)
+    iframe.style.position = 'fixed'
+    iframe.style.right = '0'
+    iframe.style.bottom = '0'
+    iframe.style.width = '1px'
+    iframe.style.height = '1px'
+    iframe.style.border = '0'
+    iframe.style.opacity = '0'
+    iframe.style.pointerEvents = 'none'
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      resolve()
+      setTimeout(() => {
+        iframe.remove()
+        URL.revokeObjectURL(url)
+      }, 120_000)
+    }
+    iframe.onload = () => {
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus()
+          iframe.contentWindow?.print()
+        } catch {
+          // Some browsers (e.g. Safari/Firefox PDF viewers) block frame printing.
+          window.open(url, '_blank', 'noopener')
+        }
+        finish()
+      }, 300)
+    }
+    iframe.src = url
+    document.body.appendChild(iframe)
+  })
+}
+
+/**
+ * Print a document in the chosen format: thermal → receipt printer,
+ * A4 → document printer / browser print dialog.
+ */
+export async function printDocumentAs(options: {
+  documentType: PrintableDocumentType
+  documentId: string
+  mode: InvoicePrintMode
+  printSize?: ThermalPrintSize
+}): Promise<void> {
+  if (options.mode === 'thermal') {
+    await printDocument(options)
+    return
+  }
+  const [payload, settings] = await Promise.all([
+    fetchDocumentPrint(options),
+    fetchPrintSettings(),
+  ])
+  await printPdfBase64(payload.pdf_base64, {
+    title: payload.title,
+    printerName: payload.printer_name || settings.document_printer_name,
+    paperSize: settings.paper_size,
+  })
 }
 
 /** @deprecated Use downloadPurchaseBillPdf — A4 documents are downloaded, not printed. */

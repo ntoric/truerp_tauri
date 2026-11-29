@@ -139,9 +139,11 @@ export default function CreateDeliveryChallanPage() {
       showErrorToast('Please select a party')
       return
     }
-    if (items.some(i => !i.description)) {
-      setError('items', 'Please fill all item details')
-      showErrorToast('Please fill all item details')
+    // Blank rows are skipped on save; only block when no line has an item.
+    const filledItems = items.filter((i) => String(i.description || '').trim())
+    if (filledItems.length === 0) {
+      setError('items', 'Please add at least one item')
+      showErrorToast('Please add at least one item')
       return
     }
     setSaving(true)
@@ -159,7 +161,7 @@ export default function CreateDeliveryChallanPage() {
           terms,
           vehicle_number: vehicleNumber,
           transport_mode: transportMode,
-          items: items.map(item => ({
+          items: filledItems.map(item => ({
             description: item.description,
             quantity: parseItemNumber(item.quantity),
             unit: item.unit,

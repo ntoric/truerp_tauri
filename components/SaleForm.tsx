@@ -1091,8 +1091,12 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   // A line with zero/negative quantity must never be saved: the backend would
   // persist it as 1 (column default), so the PDF and stock would disagree with
   // the 0 total. Shown live under each quantity field and enforced on save.
+  // Blank rows (no item picked or typed) are ignored on save rather than blocking it.
+  const isBlankLine = (item: { description?: string; product_id?: string }) =>
+    !item.description?.trim() && !item.product_id
+  const filledItems = items.filter((item) => !isBlankLine(item))
   const zeroQtyLineIndexes = items
-    .map((item, index) => (parseItemNumber(item.quantity) > 0 ? -1 : index))
+    .map((item, index) => (isBlankLine(item) || parseItemNumber(item.quantity) > 0 ? -1 : index))
     .filter((index) => index >= 0)
   const zeroQtyMessage = 'Quantity must be greater than 0'
   const subTotal = items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0)
@@ -1445,9 +1449,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       showErrorToast('Please select a party')
       return
     }
-    if (items.some(i => !i.description)) {
-      setError('items', 'Please fill all item details')
-      showErrorToast('Please fill all item details')
+    if (filledItems.length === 0) {
+      setError('items', 'Please add at least one item')
+      showErrorToast('Please add at least one item')
       return
     }
     if (zeroQtyLineIndexes.length > 0) {
@@ -1479,7 +1483,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
           additional_charges: parseMoney(additionalCharges),
           additional_charge_items: sanitizeAdditionalChargeItems(chargeItems),
           signature,
-          items: items.map(item => ({
+          items: filledItems.map(item => ({
             product_id: item.product_id || undefined,
             description: item.description,
             hsn_code: item.hsn_code,
@@ -1553,9 +1557,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       showErrorToast('Please select a party')
       return
     }
-    if (items.some(i => !i.description)) {
-      setError('items', 'Please fill all item details')
-      showErrorToast('Please fill all item details')
+    if (filledItems.length === 0) {
+      setError('items', 'Please add at least one item')
+      showErrorToast('Please add at least one item')
       return
     }
     if (zeroQtyLineIndexes.length > 0) {
@@ -1629,7 +1633,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
           additional_charges: parseMoney(additionalCharges),
           additional_charge_items: sanitizeAdditionalChargeItems(chargeItems),
           ...(!editId && partyLoyaltySettings ? loyaltyRedeemPayload(partyLoyaltySettings, loyaltyPointsToRedeem) : {}),
-          items: items.map(item => ({
+          items: filledItems.map(item => ({
             product_id: item.product_id || undefined,
             description: item.description,
             hsn_code: item.hsn_code,

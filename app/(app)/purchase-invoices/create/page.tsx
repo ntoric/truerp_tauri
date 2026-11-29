@@ -1467,6 +1467,9 @@ export default function CreatePurchaseInvoicePage() {
     }
   }
 
+  const isBlankBillLine = (item: PurchaseBillItem) =>
+    !item.product_id && !String(item.description || '').trim()
+
   const buildBillPayload = (asDraft: boolean, sourceItems: PurchaseBillItem[]) => {
     const status = asDraft
       ? 'draft'
@@ -1495,7 +1498,9 @@ export default function CreatePurchaseInvoicePage() {
         // client_bill_id makes creation idempotent (also sent via
         // Idempotency-Key header). Included in the body as a fallback.
         client_bill_id: clientBillIdRef.current,
-        items: sourceItems.map((item, index) => serializeBillItem(item, index)),
+        items: sourceItems.flatMap((item, index) =>
+          isBlankBillLine(item) ? [] : [serializeBillItem(item, index)]
+        ),
       },
     }
   }
@@ -1662,10 +1667,11 @@ export default function CreatePurchaseInvoicePage() {
       showErrorToast('Please select a vendor')
       return
     }
-    if (!asDraft && items.some(i => !i.description)) {
+    // Blank rows are skipped on save; only block when no line has an item.
+    if (!asDraft && !items.some((i) => !isBlankBillLine(i))) {
       savingRef.current = false
-      setError('items', 'Please fill all item details')
-      showErrorToast('Please fill all item details')
+      setError('items', 'Please add at least one item')
+      showErrorToast('Please add at least one item')
       return
     }
     const missingBatch = items.find((i) => {
