@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
+import { can, canOpenPage } from '@/lib/permissions'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import { useAppearance } from '@/hooks/useAppearance'
 import type { DashboardPanelId } from '@/lib/appearancePrefs'
@@ -129,7 +130,7 @@ export default function DashboardPage() {
   const [pendingAttendance, setPendingAttendance] = useState(0)
   const [attendanceAlertDismissed, setAttendanceAlertDismissed] = useState(false)
 
-  const analyticsEnabled = isPageEnabled('/reports')
+  const analyticsEnabled = isPageEnabled('/reports') && can(user, 'reports.read')
   const analytics = useDashboardAnalytics(granularityForPeriod(period), analyticsEnabled && !!user)
 
   const fetchDashboardData = useCallback(async () => {
@@ -157,7 +158,7 @@ export default function DashboardPage() {
     fetchDashboardData()
   }, [authLoading, user, fetchDashboardData])
 
-  const attendanceEnabled = !featuresLoading && isPageEnabled('/attendance')
+  const attendanceEnabled = !featuresLoading && isPageEnabled('/attendance') && canOpenPage(user, '/attendance')
 
   // Pending-attendance alert: count today's active staff with no attendance
   // record. Dismissals are remembered for the day.
@@ -244,8 +245,10 @@ export default function DashboardPage() {
   )
 
   const quickActions = useMemo(
-    () => QUICK_ACTIONS.filter((action) => isPageEnabled(action.feature)),
-    [isPageEnabled]
+    () => QUICK_ACTIONS.filter(
+        (action) => isPageEnabled(action.feature) && canOpenPage(user, action.href)
+      ),
+    [isPageEnabled, user]
   )
 
   if (authLoading || (loading && !stats)) {

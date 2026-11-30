@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
-import { isStoreAdmin, isSuperAdmin } from '@/lib/roles'
+import { isSuperAdmin } from '@/lib/roles'
+import { can } from '@/lib/permissions'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import SummaryStat from '@/components/widgets/SummaryStat'
 import PageHeader from '@/components/layout/PageHeader'
@@ -126,8 +127,8 @@ export default function InvoicesPage() {
   const { user } = useAuth()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const canDelete = isSuperAdmin(user?.role)
-  // Paid invoices can be cancelled by super admins and by store admins/staff.
-  const canCancelPaid = canDelete || isStoreAdmin(user?.role) || user?.role === 'staff' || !!user?.roles?.includes('staff')
+  // Same permission the API checks.
+  const canCancelPaid = can(user, 'invoices.cancel')
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [stats, setStats] = useState<InvoiceStats>({ total_sales: 0, paid: 0, unpaid: 0, cancelled: 0 })
   const [showStats, setShowStats] = useStatsDefaultOpen()

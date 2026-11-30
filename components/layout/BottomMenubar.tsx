@@ -1,5 +1,6 @@
 'use client'
 
+import { canOpenPage } from '@/lib/permissions'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
@@ -14,6 +15,7 @@ import { cn } from '@/lib/utils'
 import {
   bottomNavPrimary,
   filterNavForPageFeatures,
+  filterNavForPermissions,
   filterNavForRole,
   isNavChildActive,
   navItems,
@@ -114,17 +116,22 @@ export default function BottomMenubar() {
   }, [pathname])
 
   const visibleNavItems = useMemo(
-    () => filterNavForPageFeatures(filterNavForRole(navItems, user?.role), isPageEnabled),
-    [user?.role, isPageEnabled]
+    () =>
+      filterNavForPermissions(
+        filterNavForPageFeatures(filterNavForRole(navItems, user?.role), isPageEnabled),
+        user
+      ),
+    [user, isPageEnabled]
   )
 
   const primaryTabs = useMemo(
     () =>
       bottomNavPrimary.filter((tab) => {
+        if (!canOpenPage(user, tab.href)) return false
         if (tab.href === '/dashboard') return true
         return isPageEnabled(tab.href)
       }),
-    [isPageEnabled]
+    [user, isPageEnabled]
   )
 
   const moreLinks = useMemo(() => {

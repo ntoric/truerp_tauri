@@ -1065,10 +1065,10 @@ export default function UserManagementPage() {
                   <div className="max-w-2xl space-y-1.5">
                     <CardTitle>Roles &amp; permissions</CardTitle>
                     <CardDescription>
-                      Create roles for your business and assign them to users from the Users tab. Custom
-                      roles are shared by all stores. Permissions are saved with each role but not yet
-                      enforced: users get the combined access of their built-in roles, or
-                      Staff access if they only have custom roles.
+                      Choose what each role can see and do. Changes apply immediately. Built-in roles are
+                      set per store: you are editing {activeStore?.name || 'the selected store'}. Custom
+                      roles are shared by all stores, and people with several roles get their combined
+                      access.
                     </CardDescription>
                   </div>
                   <Button type="button" onClick={startCreateRole}>

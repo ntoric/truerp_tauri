@@ -5,6 +5,7 @@ import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PERMISSION_NOTES } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 
 export interface PermissionOption {
@@ -106,6 +107,11 @@ export default function PermissionPicker({ permissions, selected, onChange }: Pr
                     />
                     <span>
                       <span className="font-medium">{p.label || p.name}</span>
+                      {PERMISSION_NOTES[p.name] && (
+                        <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">
+                          {PERMISSION_NOTES[p.name]}
+                        </span>
+                      )}
                       <span className="block text-xs text-muted-foreground">{p.description}</span>
                     </span>
                   </label>

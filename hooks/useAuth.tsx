@@ -15,6 +15,8 @@ interface User {
   role: string
   roles?: string[]
   custom_roles?: { id: string; name: string }[]
+  /** Granted permission keys; undefined until the profile has loaded. */
+  permissions?: string[]
   store_id?: string | null
   must_change_password?: boolean
 }
@@ -70,6 +72,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loading, user, token, profileRetry])
 
+  // Role permissions can change while someone is signed in: reload them when
+  // they return to the app, and when the server refuses something.
+  useEffect(() => {
+    let last = Date.now()
+    const reload = () => {
+      // POS handles an expired session itself so unsynced sales aren't interrupted.
+      if (window.location.pathname === '/pos') return
+      const current = getAuthToken()
+      if (!current || document.visibilityState === 'hidden' || Date.now() - last < 10000) return
+      last = Date.now()
+      fetchProfile(current)
+    }
+    document.addEventListener('visibilitychange', reload)
+    window.addEventListener('focus', reload)
+    window.addEventListener('truerp:permission-denied', reload)
+    return () => {
+      document.removeEventListener('visibilitychange', reload)
+      window.removeEventListener('focus', reload)
+      window.removeEventListener('truerp:permission-denied', reload)
+    }
+  }, [])
+
   const fetchProfile = async (authToken: string) => {
     try {
       const storeId = getActiveStoreId()
@@ -81,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       if (res.ok) {
         const data = await res.json()
-        setUser({
+        const next: User = {
           id: data.id,
           name: data.name,
           email: data.email,
@@ -89,9 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: data.role,
           roles: data.roles,
           custom_roles: data.custom_roles,
+          permissions: data.permissions,
           store_id: data.store_id || data.active_store?.id || null,
           must_change_password: data.must_change_password,
-        })
+        }
+        // Same data keeps the same object, so pages don't refetch on every reload.
+        setUser((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
         if (data.must_change_password && typeof window !== 'undefined' && window.location.pathname !== '/change-password-required') {
           window.location.href = '/change-password-required'
           return
@@ -265,6 +292,9 @@ export async function apiFetch(path: string, options: RequestInit & { timeoutMs?
   if (res.status === 403) {
     try {
       const data = await res.clone().json()
+      if (data.code === 'permission_denied' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('truerp:permission-denied'))
+      }
       if (data.requires_password_change && typeof window !== 'undefined' && window.location.pathname !== '/change-password-required') {
         window.location.href = '/change-password-required'
       }

@@ -59,6 +59,7 @@ import {
   DeviceMobile,
 } from '@phosphor-icons/react'
 import { canManageUsers, isSuperAdmin } from '@/lib/roles'
+import { canOpenPage } from '@/lib/permissions'
 
 export interface NavItem {
   name: string
@@ -106,6 +107,14 @@ export function filterNavForPageFeatures(
       return item
     })
     .filter((item): item is NavItem => item !== null)
+}
+
+/** Hide pages the user's role doesn't allow. */
+export function filterNavForPermissions(
+  items: NavItem[],
+  user: Parameters<typeof canOpenPage>[0]
+): NavItem[] {
+  return filterNavForPageFeatures(items, (path) => canOpenPage(user, path))
 }
 
 export const navItems: NavItem[] = [
