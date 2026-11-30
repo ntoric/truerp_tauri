@@ -524,7 +524,8 @@ export default function ProfitLossReportPage() {
                   expenses. Opening and
                   closing stock are valued at weighted average cost replayed from the stock ledger.
                   Other income and indirect expenses come from non-module ledger
-                  postings (e.g. manual journal entries, cash reductions);
+                  postings (e.g. manual journal entries); unlinked cash &amp; bank
+                  transactions and
                   cancelled documents are excluded from counts.
                 </p>
               </>
