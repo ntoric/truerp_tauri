@@ -14,6 +14,7 @@ import PremiumEmpty from '@/components/ui/premium-empty'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { notifyError, notifySuccess, notifyWarning } from '@/lib/notify'
 import { cn, formatDateTime } from '@/lib/utils'
+import StatementNextRunDialog from '@/components/parties/StatementNextRunDialog'
 import StatementPeriodDaysInput from '@/components/parties/StatementPeriodDaysInput'
 import StatementScheduleFields, {
   defaultScheduleTiming,
@@ -34,7 +35,7 @@ import {
   type StatementChannel,
   type StatementPeriod,
 } from '@/lib/partyStatement'
-import { CalendarClock, Edit, Loader2, Play, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { CalendarClock, Edit, Loader2, Play, Plus, RefreshCw, Trash2, Users } from 'lucide-react'
 
 const RUN_STATUS_CLASS: Record<string, string> = {
   success: 'bg-green-100 text-green-800',
@@ -85,6 +86,7 @@ export default function StatementSchedulesPanel({
   const [form, setForm] = useState<FormState | null>(null)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<PartyStatementSchedule | null>(null)
   const { confirm, confirmDialog } = useConfirmDialog()
 
   const load = useCallback(async () => {
@@ -209,7 +211,7 @@ export default function StatementSchedulesPanel({
     if (
       !(await confirm({
         title: `Run "${s.name}" now?`,
-        description: `Sends statements to ${audienceLabel(s).toLowerCase()} now. The next scheduled run is unchanged.`,
+        description: `Sends statements to ${audienceLabel(s).toLowerCase()} now. The next scheduled run is unchanged. Any changes made for that run (numbers, details, skipped parties) apply now too.`,
         confirmLabel: 'Send now',
       }))
     )
@@ -315,7 +317,12 @@ export default function StatementSchedulesPanel({
                   {s.last_run_summary && <p className="text-xs text-muted-foreground">{s.last_run_summary}</p>}
                 </div>
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 flex-wrap gap-1">
+                {(s.next_run_at || s.frequency !== 'once' || !s.last_run_at) && (
+                  <Button variant="outline" size="sm" onClick={() => setViewing(s)}>
+                    <Users className="mr-1.5 h-3.5 w-3.5" /> View parties
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => void runNow(s)} disabled={busyId === s.id}>
                   <Play className="mr-1.5 h-3.5 w-3.5" /> Run now
                 </Button>
@@ -487,6 +494,7 @@ export default function StatementSchedulesPanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {viewing && <StatementNextRunDialog key={viewing.id} schedule={viewing} onClose={() => setViewing(null)} />}
       {confirmDialog}
     </Card>
   )

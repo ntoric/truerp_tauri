@@ -513,3 +513,113 @@ export async function includeInStatements(partyId: string) {
     'Failed to update excluded parties',
   )
 }
+
+// ---------------------------------------------------------------------------
+// A schedule's next run: who gets it, preview / download, and overrides that
+// apply to that run only.
+// ---------------------------------------------------------------------------
+
+export type NextRunStatus = 'will_send' | 'skipped' | 'excluded' | 'zero_balance' | 'no_contact'
+
+export interface NextRunOverrideFields {
+  skip: boolean
+  /** Mobile number (WhatsApp) or chat ID (Telegram). Empty = the party's own. */
+  recipient: string
+  party_name: string
+  address: string
+  gstin: string
+  from_date: string
+  to_date: string
+}
+
+export interface NextRunParty {
+  party_id: string
+  name: string
+  party_type: string
+  phone: string
+  address: string
+  gstin: string
+  /** The party's own number / chat ID on the schedule's channel. */
+  contact: string
+  /** Where this run will send; empty = nowhere. */
+  recipient: string
+  from_date: string
+  to_date: string
+  opening_balance: number
+  closing_balance: number
+  status: NextRunStatus
+  override: (NextRunOverrideFields & { channel: StatementChannel }) | null
+}
+
+export interface NextRun {
+  run_key: string
+  run_at: string
+  is_enabled: boolean
+  channel: StatementChannel
+  /** Why the channel can't send yet, or empty. */
+  channel_error: string
+  from_date: string
+  to_date: string
+  parties: NextRunParty[]
+  counts: Partial<Record<NextRunStatus, number>>
+}
+
+export const MAX_NEXT_RUN_DOWNLOAD = 100
+
+const nextRunPath = (scheduleId: string) => `/parties/statement/schedules/${scheduleId}/next-run`
+
+export async function fetchNextRun(scheduleId: string): Promise<NextRun> {
+  return readJson(await apiFetch(nextRunPath(scheduleId), { timeoutMs: 60000 }), 'Failed to load the next run')
+}
+
+/** Saves one party's overrides for the next run; all-empty removes them. */
+export async function saveNextRunOverride(
+  scheduleId: string,
+  runKey: string,
+  partyId: string,
+  fields: NextRunOverrideFields,
+) {
+  return readJson<{ message: string }>(
+    await apiFetch(`${nextRunPath(scheduleId)}/parties/${partyId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ run_key: runKey, ...fields }),
+    }),
+    'Failed to save changes',
+  )
+}
+
+async function readFile(res: Response, fallback: string): Promise<Blob> {
+  if (!res.ok) await readJson(res, fallback)
+  const blob = await res.blob()
+  if (!blob.size) throw new Error(fallback)
+  return blob
+}
+
+/** The party's statement as the next run would send it. */
+export async function fetchNextRunPdf(scheduleId: string, runKey: string, partyId: string): Promise<Blob> {
+  const qs = new URLSearchParams({ run_key: runKey })
+  return readFile(
+    await apiFetch(`${nextRunPath(scheduleId)}/parties/${partyId}/pdf?${qs}`, { timeoutMs: 30000 }),
+    'Failed to load statement',
+  )
+}
+
+export async function saveNextRunPdf(blob: Blob, party: NextRunParty): Promise<void> {
+  const name = party.override?.party_name || party.name
+  const safe = name.trim().replace(/\s+/g, '_').replace(/[^\w-]/g, '') || 'Party'
+  await downloadBlob(`Statement_${safe}_${party.from_date}_to_${party.to_date}.pdf`, blob, {
+    label: 'Downloading statement PDF',
+  })
+}
+
+export async function downloadNextRunZip(scheduleId: string, run: NextRun, partyIds: string[]): Promise<void> {
+  const blob = await readFile(
+    await apiFetch(`${nextRunPath(scheduleId)}/download`, {
+      method: 'POST',
+      body: JSON.stringify({ run_key: run.run_key, party_ids: partyIds }),
+      timeoutMs: 180000,
+    }),
+    'Failed to download statements',
+  )
+  await downloadBlob(`Statements_${run.from_date}_to_${run.to_date}.zip`, blob, { label: 'Downloading statements' })
+}
