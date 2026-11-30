@@ -13,6 +13,8 @@ interface User {
   email: string
   phone: string
   role: string
+  roles?: string[]
+  custom_roles?: { id: string; name: string }[]
   store_id?: string | null
   must_change_password?: boolean
 }
@@ -85,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: data.email,
           phone: data.phone,
           role: data.role,
+          roles: data.roles,
+          custom_roles: data.custom_roles,
           store_id: data.store_id || data.active_store?.id || null,
           must_change_password: data.must_change_password,
         })

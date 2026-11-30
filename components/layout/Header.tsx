@@ -1,5 +1,6 @@
 'use client'
 
+import { userRolesLabel } from '@/lib/roles'
 import Link from 'next/link'
 import BrandLogo from '@/components/BrandLogo'
 import { useAuth } from '@/hooks/useAuth'
@@ -109,7 +110,7 @@ export default function Header() {
               </div>
               <div className="hidden text-left md:block">
                 <p className="text-xs font-semibold leading-tight text-slate-900">{user?.name || 'User'}</p>
-                <p className="text-[11px] capitalize leading-tight text-slate-500">{user?.role || 'Owner'}</p>
+                <p className="text-[11px] capitalize leading-tight text-slate-500">{user ? userRolesLabel(user) : 'Owner'}</p>
               </div>
             </button>
           </DropdownMenuTrigger>
@@ -120,7 +121,7 @@ export default function Header() {
                 {user?.email && (
                   <p className="text-[11px] leading-tight text-gray-500">{user.email}</p>
                 )}
-                <p className="text-[11px] leading-tight text-gray-500">{user?.role || 'Owner'}</p>
+                <p className="text-[11px] leading-tight text-gray-500">{user ? userRolesLabel(user) : 'Owner'}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

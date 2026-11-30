@@ -127,7 +127,7 @@ export default function InvoicesPage() {
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const canDelete = isSuperAdmin(user?.role)
   // Paid invoices can be cancelled by super admins and by store admins/staff.
-  const canCancelPaid = canDelete || isStoreAdmin(user?.role) || user?.role === 'staff'
+  const canCancelPaid = canDelete || isStoreAdmin(user?.role) || user?.role === 'staff' || !!user?.roles?.includes('staff')
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [stats, setStats] = useState<InvoiceStats>({ total_sales: 0, paid: 0, unpaid: 0, cancelled: 0 })
   const [showStats, setShowStats] = useStatsDefaultOpen()

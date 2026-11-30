@@ -62,8 +62,8 @@ interface AppUser {
   email: string
   phone: string
   role: string
-  custom_role_id?: string
-  custom_role_name?: string
+  roles?: string[]
+  custom_roles?: { id: string; name: string }[]
   is_active: boolean
   two_factor_enabled: boolean
   must_change_password?: boolean
@@ -219,20 +219,113 @@ const CUSTOM_ROLE_PREFIX = 'custom:'
 
 const EMPTY_ROLE_FORM = { name: '', description: '', permissionIds: [] as string[] }
 
-/** Value used for a user in the role selects: built-in key or custom:<id>. */
-function userRoleValue(u: AppUser) {
-  return u.custom_role_id ? `${CUSTOM_ROLE_PREFIX}${u.custom_role_id}` : u.role
+interface RoleOption {
+  value: string
+  label: string
 }
 
-function userRoleLabel(u: AppUser) {
-  return u.custom_role_name || roleLabel(u.role)
+/** A user's roles as picker options: built-in key or custom:<id>. */
+function userRoleOptions(u: AppUser): RoleOption[] {
+  const custom = u.custom_roles ?? []
+  return [
+    ...(u.roles ?? [u.role]).map((r) => ({ value: r, label: roleLabel(r) })),
+    ...custom.map((r) => ({ value: `${CUSTOM_ROLE_PREFIX}${r.id}`, label: r.name })),
+  ]
 }
 
-/** Turns a role select value into the API fields. */
-function rolePayload(value: string) {
-  return value.startsWith(CUSTOM_ROLE_PREFIX)
-    ? { custom_role_id: value.slice(CUSTOM_ROLE_PREFIX.length) }
-    : { role: value }
+/** Turns picker values into the API fields. */
+function rolePayload(values: string[]) {
+  return {
+    roles: values.filter((v) => !v.startsWith(CUSTOM_ROLE_PREFIX)),
+    custom_role_ids: values
+      .filter((v) => v.startsWith(CUSTOM_ROLE_PREFIX))
+      .map((v) => v.slice(CUSTOM_ROLE_PREFIX.length)),
+  }
+}
+
+// Multi-select for roles. Changes are applied together, since each save
+// reloads the table.
+function RoleMultiSelect({
+  options,
+  value,
+  onApply,
+  disabled,
+}: {
+  options: RoleOption[]
+  value: string[]
+  onApply: (values: string[]) => void
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<string[]>(value)
+  const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? roleLabel(v)
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft(value)
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-label="Select roles"
+          className="h-auto min-h-9 w-full min-w-[160px] justify-between gap-2 px-3 py-1.5 font-normal"
+        >
+          <span className="flex min-w-0 flex-wrap gap-1">
+            {value.map((v) => (
+              <Badge key={v} variant="secondary" className="max-w-[150px] truncate">
+                {labelOf(v)}
+              </Badge>
+            ))}
+          </span>
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 space-y-2 p-2" align="start">
+        <div className="max-h-60 space-y-0.5 overflow-y-auto">
+          {options.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-white/10"
+            >
+              <Checkbox
+                checked={draft.includes(o.value)}
+                onCheckedChange={() =>
+                  setDraft((prev) =>
+                    prev.includes(o.value)
+                      ? prev.filter((v) => v !== o.value)
+                      : [...prev, o.value]
+                  )
+                }
+              />
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>
+        {draft.length === 0 && (
+          <p className="px-2 text-xs text-destructive">Select at least one role.</p>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          className="w-full"
+          disabled={draft.length === 0}
+          onClick={() => {
+            setOpen(false)
+            const unchanged =
+              draft.length === value.length && draft.every((v) => value.includes(v))
+            if (!unchanged) onApply(draft)
+          }}
+        >
+          Apply
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 export default function UserManagementPage() {
@@ -266,7 +359,7 @@ export default function UserManagementPage() {
     email: '',
     password: '',
     phone: '',
-    role: 'staff',
+    roles: ['staff'],
     store_id: '',
     store_ids: [] as string[],
   })
@@ -381,7 +474,7 @@ export default function UserManagementPage() {
         email: newUser.email,
         password: newUser.password,
         phone: newUser.phone,
-        ...rolePayload(newUser.role),
+        ...rolePayload(newUser.roles),
       }
       if (isSA) {
         const ids = newUser.store_ids.length
@@ -405,7 +498,7 @@ export default function UserManagementPage() {
           email: '',
           password: '',
           phone: '',
-          role: 'staff',
+          roles: ['staff'],
           store_id: isSA ? activeStore?.id || '' : '',
           store_ids: isSA && activeStore?.id ? [activeStore.id] : [],
         })
@@ -647,7 +740,7 @@ export default function UserManagementPage() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
+              <TableHead>Roles</TableHead>
               {showStore && <TableHead>Store</TableHead>}
               <TableHead>2FA</TableHead>
               <TableHead>Status</TableHead>
@@ -661,26 +754,25 @@ export default function UserManagementPage() {
                 <TableCell>{u.email}</TableCell>
                 <TableCell>
                   {allowRoleEdit && !isSuperAdmin(u.role) ? (
-                    <Select
-                      value={userRoleValue(u)}
-                      onValueChange={(value) => handleUpdateUser(u, rolePayload(value))}
-                    >
-                      <SelectTrigger className="w-[140px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {!assignableRoles.some((r) => r.value === userRoleValue(u)) && (
-                          <SelectItem value={userRoleValue(u)}>{userRoleLabel(u)}</SelectItem>
-                        )}
-                        {assignableRoles.map((r) => (
-                          <SelectItem key={r.value} value={r.value}>
-                            {r.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <RoleMultiSelect
+                      options={[
+                        ...assignableRoles,
+                        ...userRoleOptions(u).filter(
+                          (held) => !assignableRoles.some((r) => r.value === held.value)
+                        ),
+                      ]}
+                      value={userRoleOptions(u).map((r) => r.value)}
+                      disabled={saving}
+                      onApply={(values) => handleUpdateUser(u, rolePayload(values))}
+                    />
                   ) : (
-                    <Badge variant="secondary">{userRoleLabel(u)}</Badge>
+                    <span className="flex flex-wrap gap-1">
+                      {userRoleOptions(u).map((r) => (
+                        <Badge key={r.value} variant="secondary">
+                          {r.label}
+                        </Badge>
+                      ))}
+                    </span>
                   )}
                 </TableCell>
                 {showStore && (
@@ -833,22 +925,12 @@ export default function UserManagementPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Role</Label>
-                    <Select
-                      value={newUser.role}
-                      onValueChange={(value) => setNewUser({ ...newUser, role: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {assignableRoles.map((r) => (
-                          <SelectItem key={r.value} value={r.value}>
-                            {r.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label>Roles</Label>
+                    <RoleMultiSelect
+                      options={assignableRoles}
+                      value={newUser.roles}
+                      onApply={(roles) => setNewUser({ ...newUser, roles })}
+                    />
                   </div>
                   {isSA ? (
                     <div className="space-y-2">
@@ -985,7 +1067,8 @@ export default function UserManagementPage() {
                     <CardDescription>
                       Create roles for your business and assign them to users from the Users tab. Custom
                       roles are shared by all stores. Permissions are saved with each role but not yet
-                      enforced: users with a custom role currently get Staff access.
+                      enforced: users get the combined access of their built-in roles, or
+                      Staff access if they only have custom roles.
                     </CardDescription>
                   </div>
                   <Button type="button" onClick={startCreateRole}>
