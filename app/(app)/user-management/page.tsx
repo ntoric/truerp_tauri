@@ -32,6 +32,7 @@ import {
   Copy,
   QrCode,
   ChevronsUpDown,
+  Plus,
 } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { QRCodeSVG } from 'qrcode.react'
@@ -61,6 +62,8 @@ interface AppUser {
   email: string
   phone: string
   role: string
+  custom_role_id?: string
+  custom_role_name?: string
   is_active: boolean
   two_factor_enabled: boolean
   must_change_password?: boolean
@@ -212,12 +215,31 @@ async function copyText(text: string, label: string) {
   }
 }
 
+const CUSTOM_ROLE_PREFIX = 'custom:'
+
+const EMPTY_ROLE_FORM = { name: '', description: '', permissionIds: [] as string[] }
+
+/** Value used for a user in the role selects: built-in key or custom:<id>. */
+function userRoleValue(u: AppUser) {
+  return u.custom_role_id ? `${CUSTOM_ROLE_PREFIX}${u.custom_role_id}` : u.role
+}
+
+function userRoleLabel(u: AppUser) {
+  return u.custom_role_name || roleLabel(u.role)
+}
+
+/** Turns a role select value into the API fields. */
+function rolePayload(value: string) {
+  return value.startsWith(CUSTOM_ROLE_PREFIX)
+    ? { custom_role_id: value.slice(CUSTOM_ROLE_PREFIX.length) }
+    : { role: value }
+}
+
 export default function UserManagementPage() {
   const { user, loading: authLoading } = useAuth()
   const { stores, activeStore } = useStore()
   const { confirm, confirmDialog } = useConfirmDialog()
   const isSA = !!user && isSuperAdmin(user.role)
-  const assignableRoles = useMemo(() => assignableRolesFor(user?.role), [user?.role])
 
   const [activeTab, setActiveTab] = useState('users')
   const [loading, setLoading] = useState(true)
@@ -225,6 +247,17 @@ export default function UserManagementPage() {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [users, setUsers] = useState<AppUser[]>([])
   const [roles, setRoles] = useState<Role[]>([])
+  const assignableRoles = useMemo(
+    () => [
+      ...assignableRolesFor(user?.role),
+      ...(isSA
+        ? roles
+            .filter((r) => !r.system_key && r.is_active)
+            .map((r) => ({ value: `${CUSTOM_ROLE_PREFIX}${r.id}`, label: r.name }))
+        : []),
+    ],
+    [user?.role, isSA, roles]
+  )
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([])
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([])
@@ -237,7 +270,8 @@ export default function UserManagementPage() {
     store_id: '',
     store_ids: [] as string[],
   })
-  const [roleForm, setRoleForm] = useState({ name: '', description: '', permissionIds: [] as string[] })
+  const [roleForm, setRoleForm] = useState(EMPTY_ROLE_FORM)
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false)
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null)
   const [twoFa, setTwoFa] = useState({
     enabled: false,
@@ -347,7 +381,7 @@ export default function UserManagementPage() {
         email: newUser.email,
         password: newUser.password,
         phone: newUser.phone,
-        role: newUser.role,
+        ...rolePayload(newUser.role),
       }
       if (isSA) {
         const ids = newUser.store_ids.length
@@ -476,8 +510,7 @@ export default function UserManagementPage() {
         : await apiFetch('/compliance/roles', { method: 'POST', body: JSON.stringify(payload) })
       if (res.ok) {
         notifySuccess(editingRoleId ? 'Role updated' : 'Role created')
-        setRoleForm({ name: '', description: '', permissionIds: [] })
-        setEditingRoleId(null)
+        setRoleDialogOpen(false)
         fetchCore()
       } else {
         const err = await res.json()
@@ -491,7 +524,7 @@ export default function UserManagementPage() {
   const handleDeleteRole = async (id: string) => {
     if (!(await confirm({
       title: 'Delete role?',
-      description: 'Are you sure you want to delete this role? This action cannot be undone.',
+      description: 'Roles that are still assigned to users cannot be deleted. This action cannot be undone.',
     }))) return
     const res = await apiFetch(`/compliance/roles/${id}`, { method: 'DELETE' })
     if (res.ok) {
@@ -503,6 +536,12 @@ export default function UserManagementPage() {
     }
   }
 
+  const startCreateRole = () => {
+    setEditingRoleId(null)
+    setRoleForm(EMPTY_ROLE_FORM)
+    setRoleDialogOpen(true)
+  }
+
   const startEditRole = (role: Role) => {
     setEditingRoleId(role.id)
     setRoleForm({
@@ -510,6 +549,7 @@ export default function UserManagementPage() {
       description: role.description,
       permissionIds: role.permissions?.map((p) => p.id) || [],
     })
+    setRoleDialogOpen(true)
   }
 
   const setup2FA = async () => {
@@ -622,15 +662,15 @@ export default function UserManagementPage() {
                 <TableCell>
                   {allowRoleEdit && !isSuperAdmin(u.role) ? (
                     <Select
-                      value={u.role}
-                      onValueChange={(value) => handleUpdateUser(u, { role: value })}
+                      value={userRoleValue(u)}
+                      onValueChange={(value) => handleUpdateUser(u, rolePayload(value))}
                     >
                       <SelectTrigger className="w-[140px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {!assignableRoles.some((r) => r.value === u.role) && (
-                          <SelectItem value={u.role}>{roleLabel(u.role)}</SelectItem>
+                        {!assignableRoles.some((r) => r.value === userRoleValue(u)) && (
+                          <SelectItem value={userRoleValue(u)}>{userRoleLabel(u)}</SelectItem>
                         )}
                         {assignableRoles.map((r) => (
                           <SelectItem key={r.value} value={r.value}>
@@ -640,7 +680,7 @@ export default function UserManagementPage() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Badge variant="secondary">{roleLabel(u.role)}</Badge>
+                    <Badge variant="secondary">{userRoleLabel(u)}</Badge>
                   )}
                 </TableCell>
                 {showStore && (
@@ -737,7 +777,7 @@ export default function UserManagementPage() {
             {isSA && <TabsTrigger value="super-admin">Super Admin</TabsTrigger>}
             {isSA && <TabsTrigger value="admins">Admin users</TabsTrigger>}
             {isSA && <TabsTrigger value="staff">Staff users</TabsTrigger>}
-            {isSA && <TabsTrigger value="roles">Role permissions</TabsTrigger>}
+            {isSA && <TabsTrigger value="roles">Roles &amp; permissions</TabsTrigger>}
             {isSA && <TabsTrigger value="activity">Activity logs</TabsTrigger>}
             {isSA && <TabsTrigger value="audit">Audit trails</TabsTrigger>}
             <TabsTrigger value="2fa">Two-factor auth</TabsTrigger>
@@ -939,58 +979,21 @@ export default function UserManagementPage() {
           {isSA && (
             <TabsContent value="roles" className="space-y-4">
               <Card>
-                <CardHeader>
-                  <CardTitle>Role permissions</CardTitle>
-                  <CardDescription>
-                    Choose exactly what each role can see and do. Built-in roles match the Admin, Manager,
-                    Accountant and Staff user roles and start with sensible defaults; you can change them or
-                    create your own.
-                  </CardDescription>
+                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+                  <div className="max-w-2xl space-y-1.5">
+                    <CardTitle>Roles &amp; permissions</CardTitle>
+                    <CardDescription>
+                      Create roles for your business and assign them to users from the Users tab. Custom
+                      roles are shared by all stores. Permissions are saved with each role but not yet
+                      enforced: users with a custom role currently get Staff access.
+                    </CardDescription>
+                  </div>
+                  <Button type="button" onClick={startCreateRole}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    New role
+                  </Button>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <form onSubmit={handleSaveRole} className="space-y-4 rounded-lg border p-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label>Role name</Label>
-                        <Input
-                          value={roleForm.name}
-                          onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Input
-                          value={roleForm.description}
-                          onChange={(e) =>
-                            setRoleForm({ ...roleForm, description: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <PermissionPicker
-                      permissions={permissions}
-                      selected={roleForm.permissionIds}
-                      onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
-                    />
-                    <div className="flex gap-2">
-                      <Button type="submit" disabled={saving}>
-                        {editingRoleId ? 'Update role' : 'Create role'}
-                      </Button>
-                      {editingRoleId && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingRoleId(null)
-                            setRoleForm({ name: '', description: '', permissionIds: [] })
-                          }}
-                        >
-                          Cancel edit
-                        </Button>
-                      )}
-                    </div>
-                  </form>
                   <div className="space-y-3">
                     {roles.map((role) => (
                       <div
@@ -1251,6 +1254,77 @@ export default function UserManagementPage() {
             </Card>
           </TabsContent>
         </Tabs>
+        <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+          <DialogContent className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>{editingRoleId ? 'Edit role' : 'New role'}</DialogTitle>
+              <DialogDescription>Name the role and choose its permissions.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSaveRole} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="role-name">Role name</Label>
+                  <Input
+                    id="role-name"
+                    value={roleForm.name}
+                    onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
+                    placeholder="e.g. Store Keeper"
+                    minLength={2}
+                    maxLength={50}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="role-description">Description</Label>
+                  <Input
+                    id="role-description"
+                    value={roleForm.description}
+                    onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
+                  />
+                </div>
+              </div>
+              {!editingRoleId && (
+                <div className="space-y-2">
+                  <Label>Copy permissions from (optional)</Label>
+                  <Select
+                    onValueChange={(id) =>
+                      setRoleForm((prev) => ({
+                        ...prev,
+                        permissionIds:
+                          roles.find((r) => r.id === id)?.permissions?.map((p) => p.id) || [],
+                      }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Start from an existing role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {roles.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <PermissionPicker
+                permissions={permissions}
+                selected={roleForm.permissionIds}
+                onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRoleDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {editingRoleId ? 'Update role' : 'Create role'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
         <Dialog
           open={tempPasswordDialog.open}
           onOpenChange={(open) => setTempPasswordDialog((prev) => ({ ...prev, open }))}
