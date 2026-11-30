@@ -53,6 +53,7 @@ import {
   isSuperAdmin,
   roleLabel,
 } from '@/lib/roles'
+import PermissionPicker from '@/components/user-management/PermissionPicker'
 
 interface AppUser {
   id: string
@@ -85,7 +86,10 @@ interface Permission {
   name: string
   resource: string
   action: string
+  module?: string
+  label?: string
   description: string
+  sort_order?: number
 }
 
 interface Role {
@@ -94,6 +98,7 @@ interface Role {
   description: string
   is_default: boolean
   is_active: boolean
+  system_key?: string
   permissions?: Permission[]
 }
 
@@ -505,15 +510,6 @@ export default function UserManagementPage() {
       description: role.description,
       permissionIds: role.permissions?.map((p) => p.id) || [],
     })
-  }
-
-  const togglePermission = (id: string) => {
-    setRoleForm((prev) => ({
-      ...prev,
-      permissionIds: prev.permissionIds.includes(id)
-        ? prev.permissionIds.filter((p) => p !== id)
-        : [...prev.permissionIds, id],
-    }))
   }
 
   const setup2FA = async () => {
@@ -946,7 +942,9 @@ export default function UserManagementPage() {
                 <CardHeader>
                   <CardTitle>Role permissions</CardTitle>
                   <CardDescription>
-                    Define custom roles and assign granular permissions.
+                    Choose exactly what each role can see and do. Built-in roles match the Admin, Manager,
+                    Accountant and Staff user roles and start with sensible defaults; you can change them or
+                    create your own.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -970,20 +968,11 @@ export default function UserManagementPage() {
                         />
                       </div>
                     </div>
-                    <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-                      {permissions.map((p) => (
-                        <label key={p.id} className="flex items-start gap-2 text-sm">
-                          <Checkbox
-                            checked={roleForm.permissionIds.includes(p.id)}
-                            onCheckedChange={() => togglePermission(p.id)}
-                          />
-                          <span>
-                            <span className="font-medium">{p.name}</span>
-                            <span className="block text-muted-foreground">{p.description}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+                    <PermissionPicker
+                      permissions={permissions}
+                      selected={roleForm.permissionIds}
+                      onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
+                    />
                     <div className="flex gap-2">
                       <Button type="submit" disabled={saving}>
                         {editingRoleId ? 'Update role' : 'Create role'}
@@ -1011,18 +1000,22 @@ export default function UserManagementPage() {
                         <div>
                           <p className="font-medium">
                             {role.name}
-                            {role.is_default && <Badge className="ml-2">Default</Badge>}
+                            {role.system_key && (
+                              <Badge variant="secondary" className="ml-2">
+                                Built-in
+                              </Badge>
+                            )}
                           </p>
                           <p className="text-sm text-muted-foreground">{role.description}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {role.permissions?.length ?? 0} permissions
+                            {role.permissions?.length ?? 0} of {permissions.length} permissions allowed
                           </p>
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => startEditRole(role)}>
                             Edit
                           </Button>
-                          {!role.is_default && (
+                          {!role.is_default && !role.system_key && (
                             <Button
                               size="sm"
                               variant="destructive"
