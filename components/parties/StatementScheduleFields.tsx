@@ -1,6 +1,8 @@
 'use client'
 
+import { useMemo } from 'react'
 import { Input } from '@/components/ui/input'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -17,16 +19,39 @@ export interface ScheduleTiming {
   weekday: number
   day_of_month: number
   send_time: string
+  /** IANA name; empty = the store's timezone. */
+  timezone: string
+}
+
+const STORE_TIMEZONE = '__store__'
+
+/** Every timezone the browser knows, with India's current name (some browsers say Asia/Calcutta). */
+function timezoneOptions(current: string) {
+  let zones: string[] = []
+  try {
+    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+    zones = intl.supportedValuesOf?.('timeZone') ?? []
+  } catch {
+    // Older browser: the short list below still works.
+  }
+  const all = new Set(zones.map((z) => (z === 'Asia/Calcutta' ? 'Asia/Kolkata' : z)))
+  for (const z of ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'UTC', current]) {
+    if (z) all.add(z)
+  }
+  return [
+    { value: STORE_TIMEZONE, label: 'Store timezone' },
+    ...Array.from(all).sort().map((z) => ({ value: z, label: z })),
+  ]
 }
 
 export function defaultScheduleTiming(): ScheduleTiming {
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
   const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
-  return { name: '', frequency: 'monthly', run_date: iso, weekday: 1, day_of_month: 1, send_time: '10:00' }
+  return { name: '', frequency: 'monthly', run_date: iso, weekday: 1, day_of_month: 1, send_time: '10:00', timezone: '' }
 }
 
-/** When / how often a statement schedule runs. Times are in the store's timezone. */
+/** When / how often a statement schedule runs. Times are in the chosen timezone. */
 export default function StatementScheduleFields({
   value,
   onChange,
@@ -35,6 +60,8 @@ export default function StatementScheduleFields({
   onChange: (v: ScheduleTiming) => void
 }) {
   const set = <K extends keyof ScheduleTiming>(k: K, v: ScheduleTiming[K]) => onChange({ ...value, [k]: v })
+
+  const timezones = useMemo(() => timezoneOptions(value.timezone), [value.timezone])
 
   return (
     <div className="space-y-3">
@@ -58,6 +85,21 @@ export default function StatementScheduleFields({
           <Label htmlFor="sch-time">Time</Label>
           <Input id="sch-time" type="time" value={value.send_time} onChange={(e) => set('send_time', e.target.value)} />
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>Timezone</Label>
+        <SearchableSelect
+          value={value.timezone || STORE_TIMEZONE}
+          onValueChange={(v) => set('timezone', v === STORE_TIMEZONE ? '' : v)}
+          options={timezones}
+          searchPlaceholder="Search timezone..."
+        />
+        {!value.timezone && (
+          <p className="text-xs text-muted-foreground">
+            Set in Developer Settings; Asia/Kolkata if none is set.
+          </p>
+        )}
       </div>
 
       {value.frequency === 'once' && (
@@ -112,7 +154,7 @@ export default function StatementScheduleFields({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        {describeSchedule(value)}, store time. The period is worked out at each send, e.g. &quot;Previous month&quot;
+        {describeSchedule(value)}, {value.timezone || 'store time'}. The period is worked out at each send, e.g. &quot;Previous month&quot;
         sent on the 1st covers the whole of last month.
       </p>
     </div>

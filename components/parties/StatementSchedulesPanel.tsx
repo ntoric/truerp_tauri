@@ -130,6 +130,7 @@ export default function StatementSchedulesPanel({
         weekday: s.weekday,
         day_of_month: s.day_of_month,
         send_time: s.send_time,
+        timezone: s.timezone ?? '',
       },
       channel: s.channel === 'telegram' ? 'telegram' : 'whatsapp',
       period: s.period,
@@ -165,6 +166,7 @@ export default function StatementSchedulesPanel({
           weekday: form.timing.weekday,
           day_of_month: form.timing.day_of_month,
           send_time: form.timing.send_time,
+          timezone: form.timing.timezone,
           period: form.period,
           period_days: form.period === 'last_n_days' ? form.period_days : undefined,
           from_date: form.from_date,
@@ -266,7 +268,7 @@ export default function StatementSchedulesPanel({
       <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">
           You can also schedule from the Parties list (select parties → Send Statement → Schedule) or a party&apos;s
-          statement page. Times are in the store&apos;s timezone.
+          statement page. Times are in each schedule&apos;s timezone.
         </p>
         {rows.length === 0 ? (
           <PremiumEmpty
@@ -292,20 +294,21 @@ export default function StatementSchedulesPanel({
                 <div className="min-w-0 space-y-0.5 text-sm">
                   <p className="font-medium">{s.name}</p>
                   <p className="text-muted-foreground">
-                    {s.channel === 'telegram' ? 'Telegram' : 'WhatsApp'} · {describeSchedule(s)} · {periodLabel(s)} ·{' '}
+                    {s.channel === 'telegram' ? 'Telegram' : 'WhatsApp'} · {describeSchedule(s)}
+                    {s.effective_timezone ? ` (${s.effective_timezone})` : ''} · {periodLabel(s)} ·{' '}
                     {audienceLabel(s)}
                     {s.include_zero_balance ? ' (incl. zero balance)' : ''}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {s.is_enabled && s.next_run_at
-                      ? `Next: ${formatDateTime(s.next_run_at)}`
+                      ? `Next: ${formatDateTime(s.next_run_at, s.effective_timezone)}`
                       : s.frequency === 'once' && s.last_run_at
                         ? 'Done'
                         : 'Paused'}
                     {s.last_run_at && (
                       <>
                         {' · Last: '}
-                        {formatDateTime(s.last_run_at)}{' '}
+                        {formatDateTime(s.last_run_at, s.effective_timezone)}{' '}
                         {s.last_run_status && (
                           <Badge className={`ml-1 ${RUN_STATUS_CLASS[s.last_run_status] ?? ''}`}>
                             {s.last_run_status}

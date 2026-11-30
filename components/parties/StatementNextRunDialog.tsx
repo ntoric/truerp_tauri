@@ -227,7 +227,7 @@ export default function StatementNextRunDialog({
             <DialogTitle>Next run: {schedule.name}</DialogTitle>
             <DialogDescription>
               {run
-                ? `${formatDateTime(run.run_at)} · ${isTelegram ? 'Telegram' : 'WhatsApp'} · statement for ${displayDate(run.from_date)} to ${displayDate(run.to_date)}`
+                ? `${formatDateTime(run.run_at, schedule.effective_timezone)} · ${isTelegram ? 'Telegram' : 'WhatsApp'} · statement for ${displayDate(run.from_date)} to ${displayDate(run.to_date)}`
                 : 'Parties this schedule will message next.'}
             </DialogDescription>
           </DialogHeader>

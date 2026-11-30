@@ -1252,7 +1252,7 @@ export default function DeveloperSettingsPage() {
                     </Select>
                     <p className="text-xs text-gray-500">
                       Choose an IANA timezone (e.g. Asia/Kolkata). Leave blank to use the
-                      server&apos;s timezone.
+                      server&apos;s timezone (party statement schedules use Asia/Kolkata).
                     </p>
                   </div>
                   <div className="space-y-1.5 rounded-md border bg-gray-50 px-3 py-2 text-xs text-gray-600">

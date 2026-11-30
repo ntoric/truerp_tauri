@@ -206,6 +206,7 @@ export default function SendStatementDialog({ open, onOpenChange, target, initia
         weekday: timing.weekday,
         day_of_month: timing.day_of_month,
         send_time: timing.send_time,
+        timezone: timing.timezone,
         period,
         period_days: period === 'last_n_days' ? periodDays : undefined,
         from_date: period === 'custom' ? range.from_date : '',

@@ -47,7 +47,7 @@ export function formatDate(date: string | Date | null | undefined): string {
   })
 }
 
-export function formatDateTime(date: string | Date): string {
+export function formatDateTime(date: string | Date, timeZone?: string): string {
   const d = typeof date === 'string' ? new Date(date) : date
   return d.toLocaleString('en-IN', {
     day: '2-digit',
@@ -55,6 +55,7 @@ export function formatDateTime(date: string | Date): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   })
 }
 

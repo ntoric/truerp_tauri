@@ -384,6 +384,10 @@ export interface PartyStatementSchedule {
   /** 1–28, or 0 for the last day of the month. */
   day_of_month: number
   send_time: string
+  /** IANA name; empty = the store's timezone. */
+  timezone: string
+  /** The timezone the schedule runs in. */
+  effective_timezone: string
   period: StatementPeriod
   /** N for last_n_days. */
   period_days: number
@@ -413,6 +417,8 @@ export interface PartyStatementScheduleInput {
   weekday: number
   day_of_month: number
   send_time: string
+  /** IANA name; empty = the store's timezone. */
+  timezone: string
   period: StatementPeriod
   period_days?: number
   from_date: string
