@@ -5,6 +5,8 @@ type BrandLogoProps = {
   iconClassName?: string
   wordmarkClassName?: string
   showWordmark?: boolean
+  /** White tile with a red mark, for red or brand-gradient backgrounds. */
+  reversed?: boolean
 }
 
 export default function BrandLogo({
@@ -12,11 +14,12 @@ export default function BrandLogo({
   iconClassName,
   wordmarkClassName,
   showWordmark = true,
+  reversed = false,
 }: BrandLogoProps) {
   return (
     <span role="img" aria-label="TruERP" className={cn('inline-flex shrink-0 items-center gap-2.5', className)}>
       <img
-        src="/logo.svg"
+        src={reversed ? '/logo-reversed.svg' : '/logo.svg'}
         alt=""
         aria-hidden="true"
         width={96}

@@ -135,6 +135,7 @@ export default function Sidebar() {
             title="TruERP by Gooseroot"
           >
             <BrandLogo
+              reversed
               showWordmark={isExpanded}
               iconClassName="h-9 w-9 drop-shadow-[0_4px_10px_rgba(62,0,12,0.35)]"
               wordmarkClassName="text-base text-white [&>span]:text-white/85"

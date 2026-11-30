@@ -38,7 +38,7 @@ export default function AuthSplitLayout({
         />
 
         <div className="relative z-10">
-          <BrandLogo iconClassName="h-10 w-10" wordmarkClassName="text-xl text-white [&>span]:text-white" />
+          <BrandLogo reversed iconClassName="h-10 w-10" wordmarkClassName="text-xl text-white [&>span]:text-white" />
           <p className="mt-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-white/80">
             <span>By</span>
             <img src="/brand/gooseroot-logo-white.svg" alt="Gooseroot" className="h-5 w-auto" />
