@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
@@ -394,7 +395,7 @@ export default function PrintSettingsCard() {
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-6">
+        <Allow any="settings.print" disable><form onSubmit={handleSave} className="space-y-6">
           <Tabs value={printTab} onValueChange={(v) => setPrintTab(v as typeof printTab)}>
             <TabsList variant="line" className="mb-4 w-full">
               <TabsTrigger
@@ -962,7 +963,7 @@ export default function PrintSettingsCard() {
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             Save Print Settings
           </Button>
-        </form>
+        </form></Allow>
       </CardContent>
     </Card>
   )

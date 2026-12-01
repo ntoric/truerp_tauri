@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -405,15 +406,15 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                 {!detail.invoice && order.status !== 'cancelled' && (
                   <div className="flex flex-wrap gap-2">
                     {!detail.quotation && (
-                      <Button size="sm" variant="outline" onClick={() => createBilling('estimate')} disabled={!!busy || editing}>
+                      <Allow any="b2b_orders.manage"><Button size="sm" variant="outline" onClick={() => createBilling('estimate')} disabled={!!busy || editing}>
                         {busy === 'estimate' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}
                         Create estimate
-                      </Button>
+                      </Button></Allow>
                     )}
-                    <Button size="sm" onClick={() => createBilling('sale')} disabled={!!busy || editing}>
+                    <Allow any="b2b_orders.manage"><Button size="sm" onClick={() => createBilling('sale')} disabled={!!busy || editing}>
                       {busy === 'sale' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <ReceiptText className="mr-1.5 h-4 w-4" />}
                       Create sale
-                    </Button>
+                    </Button></Allow>
                   </div>
                 )}
               </div>

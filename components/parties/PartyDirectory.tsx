@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { BrandAvatar } from '@/components/ui/brand-avatar'
@@ -508,23 +509,23 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
 
   const renderPartyActions = (p: Party) => (
     <>
-      <DropdownMenuItem onClick={() => router.push(`/payments?create=true&party_id=${p.id}`)}>
+      <Allow any="payments.create"><DropdownMenuItem onClick={() => router.push(`/payments?create=true&party_id=${p.id}`)}>
         <ArrowDown className="mr-2 h-4 w-4" />
         Create Payment In
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => router.push(`/payment-outs?create=true&party_id=${p.id}`)}>
+      </DropdownMenuItem></Allow>
+      <Allow any="payment_outs.create"><DropdownMenuItem onClick={() => router.push(`/payment-outs?create=true&party_id=${p.id}`)}>
         <ArrowUp className="mr-2 h-4 w-4" />
         Create Payment Out
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => router.push(`/parties/ledger?party_id=${p.id}`)}>
+      </DropdownMenuItem></Allow>
+      <Allow any="parties.balances"><DropdownMenuItem onClick={() => router.push(`/parties/ledger?party_id=${p.id}`)}>
         <FileText className="mr-2 h-4 w-4" />
         View Ledger
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setStatementTarget({ kind: 'single', party: { id: p.id, name: p.name, phone: p.phone } })}>
+      </DropdownMenuItem></Allow>
+      <Allow any="parties.balances"><DropdownMenuItem onClick={() => setStatementTarget({ kind: 'single', party: { id: p.id, name: p.name, phone: p.phone } })}>
         <Send className="mr-2 h-4 w-4" />
         Send Statement
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => void toggleStatementExclusion(p)}>
+      </DropdownMenuItem></Allow>
+      <Allow any="parties.balances"><DropdownMenuItem onClick={() => void toggleStatementExclusion(p)}>
         {statementExcluded.has(p.id) ? (
           <>
             <UserCheck className="mr-2 h-4 w-4" />
@@ -536,19 +537,19 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
             Exclude from Statements
           </>
         )}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setTelegramParty({ id: p.id, name: p.name, phone: p.phone })}>
+      </DropdownMenuItem></Allow>
+      <Allow any={['parties.update', 'invoices.print']}><DropdownMenuItem onClick={() => setTelegramParty({ id: p.id, name: p.name, phone: p.phone })}>
         <Send className="mr-2 h-4 w-4 text-sky-600" />
         Telegram Link
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => handleEditParty(p)}>
+      </DropdownMenuItem></Allow>
+      <Allow any="parties.update"><DropdownMenuItem onClick={() => handleEditParty(p)}>
         <Edit className="mr-2 h-4 w-4" />
         Edit
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => handleDeleteParty(p.id)} className="text-red-600">
+      </DropdownMenuItem></Allow>
+      <Allow any="parties.delete"><DropdownMenuItem onClick={() => handleDeleteParty(p.id)} className="text-red-600">
         <Trash2 className="mr-2 h-4 w-4" />
         Delete
-      </DropdownMenuItem>
+      </DropdownMenuItem></Allow>
     </>
   )
 
@@ -600,15 +601,15 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                   <DropdownMenuItem onClick={() => void handleExport()}>
                     <Download className="mr-2 h-4 w-4" /> Export CSV
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void handleExportPdf()}>
+                  <Allow any="parties.balances"><DropdownMenuItem onClick={() => void handleExportPdf()}>
                     <FileText className="mr-2 h-4 w-4" /> Export PDF
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></Allow>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Dialog open={isCreateModalOpen} onOpenChange={handleCreateModalChange}>
-            <DialogTrigger asChild>
+            <Allow any="parties.create"><DialogTrigger asChild>
               <Button><Plus className="mr-2 h-4 w-4" /> Create {singularLabel}</Button>
-            </DialogTrigger>
+            </DialogTrigger></Allow>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create New {singularLabel}</DialogTitle>
@@ -771,7 +772,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => handleCreateModalChange(false)}>Cancel</Button>
-                <Button onClick={handleCreateParty}>Create {singularLabel}</Button>
+                <Allow any="parties.create"><Button onClick={handleCreateParty}>Create {singularLabel}</Button></Allow>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -864,7 +865,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
-                <Button onClick={handleUpdateParty}>Update {singularLabel}</Button>
+                <Allow any="parties.update"><Button onClick={handleUpdateParty}>Update {singularLabel}</Button></Allow>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -879,7 +880,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
               </p>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsCategoryUpdateConfirmOpen(false)}>Cancel</Button>
-                <Button onClick={confirmCategoryUpdate}>Update</Button>
+                <Allow any="parties.update"><Button onClick={confirmCategoryUpdate}>Update</Button></Allow>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -929,7 +930,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
               </div>
               {selectedCount > 0 && (
                 <div className="flex gap-2">
-                  <Button
+                  <Allow any="parties.balances"><Button
                     variant="outline"
                     size="sm"
                     onClick={() =>
@@ -937,7 +938,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                     }
                   >
                     <Send className="h-4 w-4 mr-2" /> Send Statement ({selectedCount})
-                  </Button>
+                  </Button></Allow>
                   <Button variant="outline" size="sm" onClick={() => void handleBulkExcludeFromStatements()}>
                     <UserX className="h-4 w-4 mr-2" /> Exclude from Statements
                   </Button>
@@ -959,9 +960,9 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
-                  <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                  <Allow any="parties.delete"><Button variant="destructive" size="sm" onClick={handleBulkDelete}>
                     <Trash2 className="h-4 w-4 mr-2" /> Delete ({selectedCount})
-                  </Button>
+                  </Button></Allow>
                 </div>
               )}
             </div>
@@ -1046,13 +1047,13 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                               title={p.party_type === 'vendor' ? 'Vendor' : 'Customer'}
                             />
                             <div className="min-w-0">
-                              <Link
+                              <Allow any="parties.balances"><Link
                                 href={`/parties/ledger?party_id=${p.id}`}
                                 title={`Open ${p.name} ledger`}
                                 className="block max-w-[16rem] truncate font-medium text-gray-900 hover:text-blue-600 hover:underline"
                               >
                                 {p.name}
-                              </Link>
+                              </Link></Allow>
                               {(p.email || p.city) && (
                                 <p className="max-w-[16rem] truncate text-xs text-gray-500">{p.email || p.city}</p>
                               )}

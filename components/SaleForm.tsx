@@ -1,8 +1,9 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import { useEffect, useState, useRef, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { apiFetch } from '@/hooks/useAuth'
+import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageSkeleton, { FormPageSkeleton } from '@/components/layout/PageSkeleton'
 import PageHeader from '@/components/layout/PageHeader'
@@ -273,6 +274,10 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const prevLoyaltyDiscountRef = useRef(0)
   const [isDrawing, setIsDrawing] = useState(false)
+  const { user: currentUser } = useAuth()
+  const canChangePrice = can(currentUser, 'invoices.change_price')
+  // Estimates keep free pricing; on invoices the API checks the same rule.
+  const priceLocked = (item: { product_id: string }) => !canChangePrice && !isEstimateOnly && !!item.product_id
   const [focusTarget, setFocusTarget] = useState<{ lineIndex: number; field: 'description' | 'quantity' | 'unit_price' } | null>(null)
   const lineInputRefs = useRef<Record<string, HTMLInputElement>>({})
 
@@ -2097,6 +2102,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               step="0.01"
                               inputMode="decimal"
                               value={item.unit_price}
+                              readOnly={priceLocked(item)}
                               onChange={(e) => updateItem(index, 'unit_price', limitDecimalInput(e.target.value, 2))}
                               onBlur={() => updateItem(index, 'unit_price', parseMoney(item.unit_price))}
                               className="h-8 w-full min-w-0 text-right"
@@ -2247,6 +2253,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               step="0.01"
                               inputMode="decimal"
                               value={item.unit_price}
+                              readOnly={priceLocked(item)}
                               onChange={(e) => updateItem(index, 'unit_price', limitDecimalInput(e.target.value, 2))}
                               onBlur={() => updateItem(index, 'unit_price', parseMoney(item.unit_price))}
                               className="h-8 w-full text-right"

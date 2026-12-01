@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { useRouter } from 'next/navigation'
@@ -1587,12 +1588,12 @@ export default function InventoryPage() {
             >
               <BarChart3 className="h-4 w-4" />
             </Button>
-            <HeaderIconAction
+            <Allow any="inventory.adjust"><HeaderIconAction
               label="Refresh Closing Stock"
               onClick={handleRefreshClosingStock}
               disabled={refreshingClosing}
               icon={<RefreshCw className={`h-4 w-4 ${refreshingClosing ? 'animate-spin' : ''}`} />}
-            />
+            /></Allow>
             {canOverrideOpeningStock && (
               <HeaderIconAction
                 label="Override Opening Stock"
@@ -1600,23 +1601,23 @@ export default function InventoryPage() {
                 icon={<Pencil className="h-4 w-4" />}
               />
             )}
-            <HeaderIconAction
+            <Allow any="inventory.adjust"><HeaderIconAction
               label="Bulk Stock Update"
               onClick={() => setShowBulkStockUpdateDialog(true)}
               icon={<Upload className="h-4 w-4" />}
-            />
-            <HeaderIconAction
+            /></Allow>
+            <Allow any="inventory.adjust"><HeaderIconAction
               label="Bulk Adjust Stock"
               onClick={() => setShowBulkAdjustDialog(true)}
               icon={<Boxes className="h-4 w-4" />}
-            />
+            /></Allow>
             <Dialog open={showCreateEntryModal} onOpenChange={setShowCreateEntryModal}>
-              <DialogTrigger asChild>
+              <Allow any="inventory.adjust"><DialogTrigger asChild>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
                   Stock Entry
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>Create Stock Entry</DialogTitle>
@@ -1744,17 +1745,17 @@ export default function InventoryPage() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button onClick={handleCreateEntry}>Create Entry</Button>
+                  <Allow any="inventory.adjust"><Button onClick={handleCreateEntry}>Create Entry</Button></Allow>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
             <Dialog open={showAdjustStockModal} onOpenChange={setShowAdjustStockModal}>
-              <DialogTrigger asChild>
+              <Allow any="inventory.adjust"><DialogTrigger asChild>
                 <Button variant="outline">
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Adjust Stock
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Adjust Stock</DialogTitle>
@@ -1831,7 +1832,7 @@ export default function InventoryPage() {
                       required
                     />
                   </div>
-                  <Button onClick={handleAdjustStock} className="w-full">Adjust Stock</Button>
+                  <Allow any="inventory.adjust"><Button onClick={handleAdjustStock} className="w-full">Adjust Stock</Button></Allow>
                 </div>
               </DialogContent>
             </Dialog>
@@ -2019,7 +2020,7 @@ export default function InventoryPage() {
                       />
                     </div>
                     <div className="flex gap-2">
-                      <Button onClick={handleUpdateEntry} className="flex-1">Update Entry</Button>
+                      <Allow any="inventory.adjust"><Button onClick={handleUpdateEntry} className="flex-1">Update Entry</Button></Allow>
                       <Button variant="outline" onClick={() => setShowEditEntryModal(false)} className="flex-1">Cancel</Button>
                     </div>
                   </div>
@@ -2074,7 +2075,7 @@ export default function InventoryPage() {
                   required
                 />
               </div>
-              <Button onClick={handleReserveStock} className="w-full">Reserve Stock</Button>
+              <Allow any="inventory.adjust"><Button onClick={handleReserveStock} className="w-full">Reserve Stock</Button></Allow>
             </div>
           </DialogContent>
         </Dialog>
@@ -2126,7 +2127,7 @@ export default function InventoryPage() {
                   required
                 />
               </div>
-              <Button onClick={handleReleaseStock} className="w-full">Release Stock</Button>
+              <Allow any="inventory.adjust"><Button onClick={handleReleaseStock} className="w-full">Release Stock</Button></Allow>
             </div>
           </DialogContent>
         </Dialog>
@@ -2411,14 +2412,14 @@ export default function InventoryPage() {
                     </SelectContent>
                   </Select>
                   {pendingEntriesCount > 0 && (
-                    <Button
+                    <Allow any="inventory.adjust"><Button
                       size="sm"
                       onClick={handleApproveAllPending}
                       disabled={approvingEntryId === 'all'}
                     >
                       <Check className="mr-1 h-4 w-4" />
                       Approve all pending
-                    </Button>
+                    </Button></Allow>
                   )}
                   {exportButton(handleExportEntries)}
                 </>
@@ -2486,7 +2487,7 @@ export default function InventoryPage() {
                           <div className="flex flex-wrap items-center gap-1">
                             {isPending && (
                               <>
-                                <Button
+                                <Allow any="inventory.adjust"><Button
                                   variant="outline"
                                   size="sm"
                                   className="text-green-700 border-green-200 hover:bg-green-50"
@@ -2495,8 +2496,8 @@ export default function InventoryPage() {
                                 >
                                   <Check className="mr-1 h-3.5 w-3.5" />
                                   Approve
-                                </Button>
-                                <Button
+                                </Button></Allow>
+                                <Allow any="inventory.adjust"><Button
                                   variant="outline"
                                   size="sm"
                                   className="text-red-700 border-red-200 hover:bg-red-50"
@@ -2505,16 +2506,16 @@ export default function InventoryPage() {
                                 >
                                   <X className="mr-1 h-3.5 w-3.5" />
                                   Reject
-                                </Button>
+                                </Button></Allow>
                               </>
                             )}
-                            <Button
+                            <Allow any="inventory.adjust"><Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleEditEntry(entry)}
                             >
                               Edit
-                            </Button>
+                            </Button></Allow>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -2789,9 +2790,9 @@ export default function InventoryPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => handleBulkStockUpdateDialogChange(false)}>Cancel</Button>
-            <Button onClick={handleBulkStockUpdate} disabled={bulkStockUpdating || !bulkStockUpdateFile}>
+            <Allow any="inventory.adjust"><Button onClick={handleBulkStockUpdate} disabled={bulkStockUpdating || !bulkStockUpdateFile}>
               {bulkStockUpdating ? 'Updating...' : 'Update Stock'}
-            </Button>
+            </Button></Allow>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2876,9 +2877,9 @@ export default function InventoryPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => handleBulkAdjustDialogChange(false)}>Cancel</Button>
-            <Button onClick={handleBulkAdjust} disabled={bulkAdjusting || !bulkAdjustFile || !bulkAdjustWarehouseId}>
+            <Allow any="inventory.adjust"><Button onClick={handleBulkAdjust} disabled={bulkAdjusting || !bulkAdjustFile || !bulkAdjustWarehouseId}>
               {bulkAdjusting ? 'Adjusting...' : 'Adjust Stock'}
-            </Button>
+            </Button></Allow>
           </DialogFooter>
         </DialogContent>
       </Dialog>

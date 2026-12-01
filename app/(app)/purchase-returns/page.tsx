@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '@/hooks/useAuth'
@@ -141,9 +142,9 @@ export default function PurchaseReturnsPage() {
               <Download className="mr-2 h-4 w-4" />
               Export
             </Button>
-            <Link href="/purchase-returns/create">
+            <Allow any="purchase_returns.create"><Link href="/purchase-returns/create">
               <Button><Plus className="mr-2 h-4 w-4" /> New Purchase Return</Button>
-            </Link>
+            </Link></Allow>
           </PageHeaderActions>
         </div>
 
@@ -223,25 +224,25 @@ export default function PurchaseReturnsPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
+                              <Allow any="purchase_returns.update"><DropdownMenuItem asChild>
                                 <Link href={`/purchase-returns/create?id=${ret.id}`} className="flex items-center">
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
                                 </Link>
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                               {ret.status === 'draft' && (
-                                <DropdownMenuItem onClick={() => handleProcessReturn(ret.id)}>
+                                <Allow any={['purchase_returns.create', 'purchase_returns.update']}><DropdownMenuItem onClick={() => handleProcessReturn(ret.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Process
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
-                              <DropdownMenuItem
+                              <Allow any="purchase_returns.delete"><DropdownMenuItem
                                 onClick={() => handleDeleteReturn(ret.id)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>

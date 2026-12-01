@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import { useDiscount } from '@/hooks/useDiscount'
@@ -937,13 +938,13 @@ export default function CreateProductDialog({
               <Button type="button" variant="outline" onClick={() => setShowAddCategoryModal(false)}>
                 Cancel
               </Button>
-              <Button
+              <Allow any="categories.manage"><Button
                 type="button"
                 onClick={handleCreateCategory}
                 disabled={creatingCategory || !newCategory.name.trim()}
               >
                 {creatingCategory ? 'Creating...' : 'Create'}
-              </Button>
+              </Button></Allow>
             </div>
           </div>
         </DialogContent>

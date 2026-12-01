@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -162,9 +163,9 @@ function EstimateViewContent() {
           </Link>
           <div className="flex flex-wrap gap-2">
             {!isConverted && (
-              <Button onClick={() => setConvertOpen(true)}>
+              <Allow any="estimates.convert"><Button onClick={() => setConvertOpen(true)}>
                 <ArrowRightCircle className="mr-2 h-4 w-4" /> Convert to Sale
-              </Button>
+              </Button></Allow>
             )}
             {isConverted && estimate.converted_to_invoice_id && (
               <Link href={`/invoices/view?id=${estimate.converted_to_invoice_id}`}>
@@ -174,18 +175,18 @@ function EstimateViewContent() {
               </Link>
             )}
             {!isConverted && (
-              <Link href={`/estimates/create?id=${estimate.id}`}>
+              <Allow any="estimates.update"><Link href={`/estimates/create?id=${estimate.id}`}>
                 <Button variant="outline"><Edit className="mr-2 h-4 w-4" /> Edit</Button>
-              </Link>
+              </Link></Allow>
             )}
             <Button variant="outline" onClick={() => void handlePrint()} disabled={printing}>
               {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
               Print
             </Button>
             {!isConverted && (
-              <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => void handleDelete()}>
+              <Allow any="estimates.delete"><Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => void handleDelete()}>
                 <Trash2 className="mr-2 h-4 w-4" /> Delete
-              </Button>
+              </Button></Allow>
             )}
           </div>
         </div>

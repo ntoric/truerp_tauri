@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { useSearchParams } from 'next/navigation'
@@ -1250,12 +1251,12 @@ export default function AccountingPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" onClick={() => setJournalDialogOpen(true)}>
+            <Allow any="accounting.manage"><Button variant="outline" onClick={() => setJournalDialogOpen(true)}>
               <BookOpen className="mr-2 h-4 w-4" /> Journal Entry
-            </Button>
-            <Button onClick={() => setAccountDialogOpen(true)}>
+            </Button></Allow>
+            <Allow any="accounting.manage"><Button onClick={() => setAccountDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> New Account
-            </Button>
+            </Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -1326,9 +1327,9 @@ export default function AccountingPage() {
                       <Button variant="outline" size="sm" onClick={handleBulkExportAccounts}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteAccounts}>
+                      <Allow any="accounting.manage"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteAccounts}>
                         <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                      </Button>
+                      </Button></Allow>
                     </div>
                   </div>
                 )}
@@ -1381,13 +1382,13 @@ export default function AccountingPage() {
                                 View Ledger
                               </DropdownMenuItem>
                               {!a.is_default && (
-                                <DropdownMenuItem
+                                <Allow any="accounting.manage"><DropdownMenuItem
                                   onClick={() => handleDeleteAccount(a.id)}
                                   className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
                                   Delete
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1440,12 +1441,12 @@ export default function AccountingPage() {
                       <Button variant="outline" size="sm" onClick={handleBulkExportJournals}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button variant="outline" size="sm" onClick={handleBulkPostJournals}>
+                      <Allow any="accounting.manage"><Button variant="outline" size="sm" onClick={handleBulkPostJournals}>
                         <CheckCircle className="mr-1 h-3.5 w-3.5" /> Post
-                      </Button>
-                      <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteJournals}>
+                      </Button></Allow>
+                      <Allow any="accounting.manage"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteJournals}>
                         <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                      </Button>
+                      </Button></Allow>
                     </div>
                   </div>
                 )}
@@ -1501,17 +1502,17 @@ export default function AccountingPage() {
                               </DropdownMenuItem>
                               {j.status === 'draft' && (
                                 <>
-                                  <DropdownMenuItem onClick={() => handlePostJournal(j.id)}>
+                                  <Allow any="accounting.manage"><DropdownMenuItem onClick={() => handlePostJournal(j.id)}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Post
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
+                                  </DropdownMenuItem></Allow>
+                                  <Allow any="accounting.manage"><DropdownMenuItem
                                     onClick={() => handleDeleteJournal(j.id)}
                                     className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     Delete
-                                  </DropdownMenuItem>
+                                  </DropdownMenuItem></Allow>
                                 </>
                               )}
                             </DropdownMenuContent>
@@ -2036,9 +2037,9 @@ export default function AccountingPage() {
                   notifyExported('Bank reconciliation')
                 }}
               />
-              <Button onClick={() => setReconDialogOpen(true)}>
+              <Allow any="accounting.manage"><Button onClick={() => setReconDialogOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" /> New reconciliation
-              </Button>
+              </Button></Allow>
             </div>
             <Card>
               <CardContent className="p-0">
@@ -2049,9 +2050,9 @@ export default function AccountingPage() {
                       <Button variant="outline" size="sm" onClick={handleBulkExportReconciliations}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button variant="outline" size="sm" onClick={handleBulkCompleteReconciliations}>
+                      <Allow any="accounting.manage"><Button variant="outline" size="sm" onClick={handleBulkCompleteReconciliations}>
                         <CheckCircle className="mr-1 h-3.5 w-3.5" /> Mark Reconciled
-                      </Button>
+                      </Button></Allow>
                     </div>
                   </div>
                 )}
@@ -2104,10 +2105,10 @@ export default function AccountingPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {r.status === 'draft' && (
-                                <DropdownMenuItem onClick={() => handleCompleteReconciliation(r.id)}>
+                                <Allow any="accounting.manage"><DropdownMenuItem onClick={() => handleCompleteReconciliation(r.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Mark Reconciled
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -2175,7 +2176,7 @@ export default function AccountingPage() {
               <Button variant="outline" onClick={() => setAccountDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleCreateAccount}>Create</Button>
+              <Allow any="accounting.manage"><Button onClick={handleCreateAccount}>Create</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2284,9 +2285,9 @@ export default function AccountingPage() {
               <Button variant="outline" onClick={() => setJournalDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleCreateJournal} disabled={!journalLineTotals.balanced}>
+              <Allow any="accounting.manage"><Button onClick={handleCreateJournal} disabled={!journalLineTotals.balanced}>
                 Save draft
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2369,7 +2370,7 @@ export default function AccountingPage() {
               <Button variant="outline" onClick={() => setReconDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleCreateReconciliation}>Create</Button>
+              <Allow any="accounting.manage"><Button onClick={handleCreateReconciliation}>Create</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>

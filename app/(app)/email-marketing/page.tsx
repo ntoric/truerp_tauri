@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch } from '@/hooks/useAuth'
@@ -367,9 +368,9 @@ export default function EmailMarketingPage() {
           <div>
             <h1 className="app-page-title">Email Marketing</h1>
           </div>
-          <Button onClick={() => router.push('/email-marketing/create')}>
+          <Allow any="marketing.send"><Button onClick={() => router.push('/email-marketing/create')}>
             <Plus className="mr-2 h-4 w-4" /> New Campaign
-          </Button>
+          </Button></Allow>
         </div>
 
         {stats && (
@@ -440,17 +441,17 @@ export default function EmailMarketingPage() {
                               <Mail className="h-4 w-4" />
                             </Button>
                             {(campaign.status === 'draft' || campaign.status === 'scheduled' || campaign.status === 'completed') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenEdit(campaign)}
                                 title="Edit campaign"
                               >
                                 <Pencil className="h-4 w-4" />
-                              </Button>
+                              </Button></Allow>
                             )}
                             {(campaign.status === 'draft' || campaign.status === 'scheduled') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleSendCampaign(campaign.id)}
@@ -458,10 +459,10 @@ export default function EmailMarketingPage() {
                                 title="Send campaign"
                               >
                                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                              </Button>
+                              </Button></Allow>
                             )}
                             {(campaign.status === 'sent' || campaign.status === 'failed') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleResendCampaign(campaign.id)}
@@ -469,17 +470,17 @@ export default function EmailMarketingPage() {
                                 title="Re-send campaign"
                               >
                                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                              </Button>
+                              </Button></Allow>
                             )}
                             {(campaign.status === 'draft' || campaign.status === 'scheduled' || campaign.status === 'completed' || campaign.status === 'failed') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteCampaign(campaign.id)}
                                 className="text-red-600 hover:text-red-700"
                               >
                                 <XCircle className="h-4 w-4" />
-                              </Button>
+                              </Button></Allow>
                             )}
                           </div>
                         </td>

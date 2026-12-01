@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -96,11 +97,11 @@ function DeliveryChallanViewContent() {
             </Button>
           </Link>
           {challan.status === 'draft' && (
-            <Link href={`/delivery-challans/create?id=${challan.id}`}>
+            <Allow any="delivery_challans.update"><Link href={`/delivery-challans/create?id=${challan.id}`}>
               <Button variant="outline">
                 <Pencil className="mr-2 h-4 w-4" /> Edit
               </Button>
-            </Link>
+            </Link></Allow>
           )}
         </div>
 

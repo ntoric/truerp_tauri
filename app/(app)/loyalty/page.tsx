@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { apiFetch } from '@/hooks/useAuth'
@@ -938,14 +939,14 @@ export default function LoyaltyPage() {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <Button onClick={saveSettings} disabled={saving}>
+                  <Allow any="loyalty.manage"><Button onClick={saveSettings} disabled={saving}>
                     {saving ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                       <Save className="mr-2 h-4 w-4" />
                     )}
                     Save settings
-                  </Button>
+                  </Button></Allow>
                 </div>
               </CardContent>
             </Card>
@@ -1020,9 +1021,9 @@ export default function LoyaltyPage() {
                                 <History className="mr-1.5 h-3.5 w-3.5" />
                                 History
                               </Button>
-                              <Button variant="outline" size="sm" className="mr-1" onClick={() => openAdjust(c)}>
+                              <Allow any="loyalty.manage"><Button variant="outline" size="sm" className="mr-1" onClick={() => openAdjust(c)}>
                                 Adjust
-                              </Button>
+                              </Button></Allow>
                               <Button variant="ghost" size="sm" onClick={() => toggleCustomerExcluded(c)}>
                                 {c.loyalty_excluded ? 'Include' : 'Exclude'}
                               </Button>
@@ -1371,14 +1372,14 @@ export default function LoyaltyPage() {
                     )}
                   </div>
 
-                  <Button onClick={saveCardDesign} disabled={cardDesignSaving}>
+                  <Allow any="loyalty.manage"><Button onClick={saveCardDesign} disabled={cardDesignSaving}>
                     {cardDesignSaving ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                       <Save className="mr-2 h-4 w-4" />
                     )}
                     Save design
-                  </Button>
+                  </Button></Allow>
                 </CardContent>
               </Card>
 
@@ -1485,14 +1486,14 @@ export default function LoyaltyPage() {
                           className="w-32"
                         />
                       </div>
-                      <Button onClick={generateAndDownload} disabled={generating}>
+                      <Allow any="loyalty.manage"><Button onClick={generateAndDownload} disabled={generating}>
                         {generating ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
                           <Download className="mr-2 h-4 w-4" />
                         )}
                         Generate &amp; download
-                      </Button>
+                      </Button></Allow>
                     </div>
                     {generating && genProgress && (
                       <p className="text-sm text-gray-500">{genProgress}</p>
@@ -1523,10 +1524,10 @@ export default function LoyaltyPage() {
                       onChange={(e) => setCardSearch(e.target.value)}
                     />
                   </div>
-                  <Button onClick={() => setGenerateOpen(true)} disabled={generating}>
+                  <Allow any="loyalty.manage"><Button onClick={() => setGenerateOpen(true)} disabled={generating}>
                     <Plus className="mr-2 h-4 w-4" />
                     Generate cards
-                  </Button>
+                  </Button></Allow>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -1554,10 +1555,10 @@ export default function LoyaltyPage() {
                     title="No cards generated yet"
                     hint="Generate a batch of loyalty cards to see them listed here."
                     action={
-                      <Button onClick={() => setGenerateOpen(true)} disabled={generating}>
+                      <Allow any="loyalty.manage"><Button onClick={() => setGenerateOpen(true)} disabled={generating}>
                         <Plus className="mr-2 h-4 w-4" />
                         Generate cards
-                      </Button>
+                      </Button></Allow>
                     }
                   />
                 ) : (
@@ -1598,14 +1599,14 @@ export default function LoyaltyPage() {
                               >
                                 {card.party ? 'Reassign' : 'Assign'}
                               </Button>
-                              <Button
+                              <Allow any="loyalty.manage"><Button
                                 variant="ghost"
                                 size="icon"
                                 title="Delete card (misprint)"
                                 onClick={() => deleteGeneratedCard(card)}
                               >
                                 <Trash2 className="h-4 w-4 text-gray-400" />
-                              </Button>
+                              </Button></Allow>
                             </td>
                           </tr>
                         ))}
@@ -1671,10 +1672,10 @@ export default function LoyaltyPage() {
             <Button variant="outline" onClick={() => setAdjustOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={submitAdjust} disabled={adjusting}>
+            <Allow any="loyalty.manage"><Button onClick={submitAdjust} disabled={adjusting}>
               {adjusting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Apply
-            </Button>
+            </Button></Allow>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1707,7 +1708,7 @@ export default function LoyaltyPage() {
             <Button variant="outline" onClick={() => setGenerateOpen(false)} disabled={generating}>
               Cancel
             </Button>
-            <Button
+            <Allow any="loyalty.manage"><Button
               onClick={async () => {
                 if (await generateAndDownload()) setGenerateOpen(false)
               }}
@@ -1719,7 +1720,7 @@ export default function LoyaltyPage() {
                 <Download className="mr-2 h-4 w-4" />
               )}
               Generate &amp; download
-            </Button>
+            </Button></Allow>
           </DialogFooter>
         </DialogContent>
       </Dialog>

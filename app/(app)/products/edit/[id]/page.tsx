@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -853,13 +854,13 @@ export default function EditProductPage() {
               <Button type="button" variant="outline" onClick={() => setShowAddCategoryModal(false)}>
                 Cancel
               </Button>
-              <Button
+              <Allow any="categories.manage"><Button
                 type="button"
                 onClick={handleCreateCategory}
                 disabled={creatingCategory || !newCategory.name.trim()}
               >
                 {creatingCategory ? 'Creating...' : 'Create'}
-              </Button>
+              </Button></Allow>
             </div>
           </div>
         </DialogContent>

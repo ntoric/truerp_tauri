@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import Link from 'next/link'
@@ -126,7 +127,7 @@ export default function InvoicesPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { user } = useAuth()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'invoices.delete')
   // Same permission the API checks.
   const canCancelPaid = can(user, 'invoices.cancel')
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -594,15 +595,15 @@ export default function InvoicesPage() {
                 Stats
                 {showStats ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               </Button>
-              <Button variant="outline" onClick={() => setShowBulkCreateProducts(true)}>
+              <Allow any="products.create"><Button variant="outline" onClick={() => setShowBulkCreateProducts(true)}>
                 <Package className="mr-2 h-4 w-4" /> Bulk Create Products
-              </Button>
+              </Button></Allow>
               <Button variant="outline" onClick={handleExport}>
                 <Download className="mr-2 h-4 w-4" /> Export
               </Button>
-              <Link href="/invoices/create">
+              <Allow any="invoices.create"><Link href="/invoices/create">
                 <Button><Plus className="mr-2 h-4 w-4" /> New Invoice</Button>
-              </Link>
+              </Link></Allow>
             </>
           }
         />
@@ -679,7 +680,7 @@ export default function InvoicesPage() {
                       <Button variant="outline" size="sm" onClick={handleBulkExportInvoices}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button
+                      <Allow any="invoices.print"><Button
                         variant="outline"
                         size="sm"
                         onClick={() => void handleBulkDownloadPdfs()}
@@ -697,10 +698,10 @@ export default function InvoicesPage() {
                         )}
                         Download Invoices
                         <Badge variant="secondary" className="ml-1">{selectedInvoices.size}</Badge>
-                      </Button>
-                      <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={handleBulkCancelInvoices}>
+                      </Button></Allow>
+                      <Allow any="invoices.cancel"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={handleBulkCancelInvoices}>
                         <X className="mr-1 h-3.5 w-3.5" /> Cancel
-                      </Button>
+                      </Button></Allow>
                       {canDelete && (
                         <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteInvoices}>
                           <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
@@ -791,25 +792,25 @@ export default function InvoicesPage() {
                                 <Eye className="mr-2 h-4 w-4" />
                                 Preview
                               </DropdownMenuItem>
-                              <DropdownMenuItem
+                              <Allow any="invoices.print"><DropdownMenuItem
                                 onClick={() =>
                                   setPrintTarget({ documentType: 'invoice', documentId: inv.id, documentNumber: inv.invoice_number })
                                 }
                               >
                                 <Printer className="mr-2 h-4 w-4" />
                                 Print
-                              </DropdownMenuItem>
-                              <DropdownMenuItem asChild>
+                              </DropdownMenuItem></Allow>
+                              <Allow any="invoices.update"><DropdownMenuItem asChild>
                                 <Link href={`/invoices/create?id=${inv.id}`} className="flex items-center">
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
                                 </Link>
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                               {inv.status !== 'cancelled' && (inv.status !== 'paid' || canCancelPaid) && (
-                                <DropdownMenuItem className="text-red-600 focus:bg-red-50 focus:text-red-700" onClick={() => handleCancelInvoice(inv.id)}>
+                                <Allow any="invoices.cancel"><DropdownMenuItem className="text-red-600 focus:bg-red-50 focus:text-red-700" onClick={() => handleCancelInvoice(inv.id)}>
                                   <X className="mr-2 h-4 w-4" />
                                   Cancel
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               {canDelete && (
                                 <DropdownMenuItem
@@ -833,11 +834,11 @@ export default function InvoicesPage() {
                             title="No invoices yet"
                             hint="Create your first invoice to start tracking sales."
                             action={
-                              <Link href="/invoices/create">
+                              <Allow any="invoices.create"><Link href="/invoices/create">
                                 <Button size="sm">
                                   <Plus className="mr-1.5 h-4 w-4" /> New Invoice
                                 </Button>
-                              </Link>
+                              </Link></Allow>
                             }
                           />
                         </td>
@@ -877,7 +878,7 @@ export default function InvoicesPage() {
                     <Eye className="h-4 w-4" />
                     Preview Invoice
                   </button>
-                  <button
+                  <Allow any="invoices.print"><button
                     type="button"
                     onClick={() => void handleDownloadPreviewPdf()}
                     disabled={downloadingPdf}
@@ -889,7 +890,7 @@ export default function InvoicesPage() {
                       <Download className="h-4 w-4" />
                     )}
                     Download PDF
-                  </button>
+                  </button></Allow>
                   <button
                     onClick={closePreview}
                     className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"

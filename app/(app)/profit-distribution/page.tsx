@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -370,12 +371,12 @@ export default function ProfitDistributionPage() {
               Export
             </Button>
             <Dialog open={partnerDialogOpen} onOpenChange={handlePartnerDialogChange}>
-              <DialogTrigger asChild>
+              <Allow any="profit_distribution.manage"><DialogTrigger asChild>
                 <Button variant="outline" className="flex items-center gap-2">
                   <UserPlus className="h-4 w-4" />
                   Add Partner
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Add Partner</DialogTitle>
@@ -444,12 +445,12 @@ export default function ProfitDistributionPage() {
               </DialogContent>
             </Dialog>
             <Dialog open={distributionDialogOpen} onOpenChange={handleDistributionDialogChange}>
-              <DialogTrigger asChild>
+              <Allow any="profit_distribution.manage"><DialogTrigger asChild>
                 <Button className="flex items-center gap-2">
                   <HandCoins className="h-4 w-4" />
                   New Distribution
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Create Profit Distribution</DialogTitle>
@@ -459,13 +460,13 @@ export default function ProfitDistributionPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="partner">Partner *</Label>
-                        <button
+                        <Allow any="profit_distribution.manage"><button
                           type="button"
                           className="text-xs text-blue-600 hover:underline"
                           onClick={() => setPartnerDialogOpen(true)}
                         >
                           + Add partner
-                        </button>
+                        </button></Allow>
                       </div>
                       <Select
                         value={distributionForm.partner_id || undefined}
@@ -664,9 +665,9 @@ export default function ProfitDistributionPage() {
                       title="No distributions yet"
                       hint="Pay out profits to your partners — every distribution is recorded and restores the paying account on delete."
                       action={
-                        <Button size="sm" onClick={() => setDistributionDialogOpen(true)}>
+                        <Allow any="profit_distribution.manage"><Button size="sm" onClick={() => setDistributionDialogOpen(true)}>
                           <HandCoins className="mr-1.5 h-4 w-4" /> New Distribution
-                        </Button>
+                        </Button></Allow>
                       }
                     />
                   )
@@ -698,13 +699,13 @@ export default function ProfitDistributionPage() {
                             <td className="px-4 py-3">{d.reference || '-'}</td>
                             <td className="px-4 py-3">{d.description || '-'}</td>
                             <td className="px-4 py-3 text-right">
-                              <Button
+                              <Allow any="profit_distribution.manage"><Button
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleDeleteDistribution(d.id)}
                               >
                                 <Trash2 className="h-4 w-4 text-red-500" />
-                              </Button>
+                              </Button></Allow>
                             </td>
                           </tr>
                         ))}
@@ -730,9 +731,9 @@ export default function ProfitDistributionPage() {
                       title="No partners yet"
                       hint="Add your business partners here — they can then receive profit distributions."
                       action={
-                        <Button size="sm" onClick={() => setPartnerDialogOpen(true)}>
+                        <Allow any="profit_distribution.manage"><Button size="sm" onClick={() => setPartnerDialogOpen(true)}>
                           <UserPlus className="mr-1.5 h-4 w-4" /> Add Partner
-                        </Button>
+                        </Button></Allow>
                       }
                     />
                   )
@@ -769,13 +770,13 @@ export default function ProfitDistributionPage() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right">
-                              <Button
+                              <Allow any="profit_distribution.manage"><Button
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleDeletePartner(p.id)}
                               >
                                 <Trash2 className="h-4 w-4 text-red-500" />
-                              </Button>
+                              </Button></Allow>
                             </td>
                           </tr>
                         ))}

@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -50,7 +52,6 @@ import {
 } from '@/components/ui/dialog'
 import {
   assignableRolesFor,
-  canManageUsers,
   isSuperAdmin,
   roleLabel,
 } from '@/lib/roles'
@@ -398,7 +399,7 @@ export default function UserManagementPage() {
   )
 
   const fetchCore = useCallback(async () => {
-    if (!user || !canManageUsers(user.role)) return
+    if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) return
     setLoading(true)
     try {
       const usersPath = isSuperAdmin(user.role) ? '/settings/users?all=true' : '/settings/users'
@@ -452,7 +453,7 @@ export default function UserManagementPage() {
   }, [user])
 
   useEffect(() => {
-    if (!authLoading && user && canManageUsers(user.role)) {
+    if (!authLoading && user && can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) {
       fetchCore()
     } else if (!authLoading) {
       setLoading(false)
@@ -706,7 +707,7 @@ export default function UserManagementPage() {
     )
   }
 
-  if (!user || !canManageUsers(user.role)) {
+  if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) {
     return (
       <DashboardLayout>
         <Card className="max-w-lg">
@@ -753,7 +754,7 @@ export default function UserManagementPage() {
                 <TableCell className="font-medium">{u.name}</TableCell>
                 <TableCell>{u.email}</TableCell>
                 <TableCell>
-                  {allowRoleEdit && !isSuperAdmin(u.role) ? (
+                  {allowRoleEdit && can(user, 'users.update') && !isSuperAdmin(u.role) ? (
                     <RoleMultiSelect
                       options={[
                         ...assignableRoles,
@@ -807,11 +808,11 @@ export default function UserManagementPage() {
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col gap-1">
-                    <Switch
+                    <Allow any="users.update" disable><Switch
                       checked={u.is_active}
                       disabled={isSuperAdmin(u.role) || saving}
                       onCheckedChange={(checked) => handleToggleUserActive(u, checked)}
-                    />
+                    /></Allow>
                     {u.must_change_password && (
                       <Badge className="w-fit bg-amber-100 text-amber-900">Temp login</Badge>
                     )}
@@ -834,9 +835,9 @@ export default function UserManagementPage() {
                       </Button>
                     )}
                     {!isSuperAdmin(u.role) && (
-                      <Button variant="destructive" size="sm" onClick={() => handleDeleteUser(u.id)}>
+                      <Allow any="users.delete"><Button variant="destructive" size="sm" onClick={() => handleDeleteUser(u.id)}>
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </Button></Allow>
                     )}
                   </div>
                 </TableCell>
@@ -889,7 +890,7 @@ export default function UserManagementPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <form onSubmit={handleCreateUser} className="grid gap-4 sm:grid-cols-2">
+                <Allow any="users.create"><form onSubmit={handleCreateUser} className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Name</Label>
                     <Input
@@ -975,7 +976,7 @@ export default function UserManagementPage() {
                       Add user
                     </Button>
                   </div>
-                </form>
+                </form></Allow>
                 <UserTable rows={manageableUsers} allowRoleEdit showStore={isSA} showResetPassword={isSA} />
                 {manageableUsers.length === 0 && (
                   <PremiumEmpty compact icon={Users} title="No users yet" hint="Users you invite will appear here." />

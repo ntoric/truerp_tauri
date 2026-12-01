@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -271,7 +272,7 @@ export default function StockReportPage() {
                 </div>
               </div>
               {report && (
-                <DropdownMenu>
+                <Allow any="reports.export"><DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button type="button" size="sm">
                       <Download className="mr-2 h-4 w-4" />
@@ -302,7 +303,7 @@ export default function StockReportPage() {
                       Download PDF
                     </DropdownMenuItem>
                   </DropdownMenuContent>
-                </DropdownMenu>
+                </DropdownMenu></Allow>
               )}
             </div>
           </CardHeader>

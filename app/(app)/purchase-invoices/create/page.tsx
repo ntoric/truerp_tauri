@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, useRef, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -3164,7 +3165,7 @@ export default function CreatePurchaseInvoicePage() {
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="outline" onClick={() => setShowAddVendor(false)}>Cancel</Button>
-                  <Button type="button" onClick={handleAddVendor}>Create Vendor</Button>
+                  <Allow any="parties.create"><Button type="button" onClick={handleAddVendor}>Create Vendor</Button></Allow>
                 </div>
               </CardContent>
             </Card>

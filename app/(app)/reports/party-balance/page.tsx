@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -304,7 +305,7 @@ function PartyBalanceEmailCard() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button
+                <Allow any="settings.update"><Button
                   type="button"
                   variant="outline"
                   size="sm"
@@ -313,7 +314,7 @@ function PartyBalanceEmailCard() {
                 >
                   <Mail className="mr-2 h-4 w-4" />
                   {sending ? 'Sending…' : 'Send now (test)'}
-                </Button>
+                </Button></Allow>
                 <Button type="button" size="sm" onClick={() => void save()} disabled={saving}>
                   {saving ? 'Saving…' : 'Save settings'}
                 </Button>
@@ -366,9 +367,9 @@ export default function PartyBalanceReportPage() {
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="app-page-title">Party Balance Report</h1>
           <div className="flex items-center gap-3">
-            <Link href="/parties/ledger" className="text-sm font-medium text-blue-600 hover:underline">
+            <Allow any="parties.balances"><Link href="/parties/ledger" className="text-sm font-medium text-blue-600 hover:underline">
               Party ledger
-            </Link>
+            </Link></Allow>
             <Link href="/reports/daily" className="text-sm font-medium text-blue-600 hover:underline">
               Daily report
             </Link>
@@ -423,7 +424,7 @@ export default function PartyBalanceReportPage() {
                   {loading ? 'Loading…' : 'Apply'}
                 </Button>
                 {report && (
-                  <DropdownMenu>
+                  <Allow any="reports.export"><DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button type="button" variant="outline" className="gap-2">
                         <Download className="h-4 w-4" />
@@ -434,7 +435,7 @@ export default function PartyBalanceReportPage() {
                       <DropdownMenuItem onClick={() => exportFile('excel')}>Download Excel</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => exportFile('pdf')}>Download PDF</DropdownMenuItem>
                     </DropdownMenuContent>
-                  </DropdownMenu>
+                  </DropdownMenu></Allow>
                 )}
               </div>
             </form>
@@ -512,12 +513,12 @@ export default function PartyBalanceReportPage() {
                           {pagination.paginatedItems.map((line) => (
                             <tr key={line.party_id} className="border-t">
                               <td className="px-4 py-3">
-                                <Link
+                                <Allow any="parties.balances"><Link
                                   href={`/parties/ledger?party_id=${line.party_id}`}
                                   className="font-medium text-gray-900 hover:text-blue-600 hover:underline"
                                 >
                                   {line.party_name}
-                                </Link>
+                                </Link></Allow>
                                 <div className="text-xs capitalize text-gray-500">
                                   {[line.party_type, line.phone].filter(Boolean).join(' · ')}
                                 </div>

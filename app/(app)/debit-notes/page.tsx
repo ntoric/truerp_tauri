@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -52,7 +54,7 @@ interface DebitNote {
 
 export default function DebitNotesPage() {
   const { user, loading: authLoading } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'debit_notes.delete')
   const router = useRouter()
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
@@ -232,10 +234,10 @@ export default function DebitNotesPage() {
               <Download className="mr-2 h-4 w-4" />
               Export
             </Button>
-            <Button onClick={() => router.push('/debit-notes/create')}>
+            <Allow any="debit_notes.create"><Button onClick={() => router.push('/debit-notes/create')}>
               <Plus className="mr-2 h-4 w-4" />
               New Debit Note
-            </Button>
+            </Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -349,32 +351,32 @@ export default function DebitNotesPage() {
                             </DropdownMenuItem>
                             {note.status === 'draft' && (
                               <>
-                                <DropdownMenuItem
+                                <Allow any="debit_notes.update"><DropdownMenuItem
                                   onClick={() => router.push(`/debit-notes/${note.id}/edit`)}
                                 >
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleIssue(note.id)}>
+                                </DropdownMenuItem></Allow>
+                                <Allow any={['debit_notes.create', 'debit_notes.update']}><DropdownMenuItem onClick={() => handleIssue(note.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Issue
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                                 {canDelete && (
-                                  <DropdownMenuItem
+                                  <Allow any="debit_notes.delete"><DropdownMenuItem
                                     onClick={() => handleDelete(note.id)}
                                     className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     Delete
-                                  </DropdownMenuItem>
+                                  </DropdownMenuItem></Allow>
                                 )}
                               </>
                             )}
                             {note.status !== 'cancelled' && (
-                              <DropdownMenuItem onClick={() => handleCancel(note.id)}>
+                              <Allow any={['debit_notes.update', 'debit_notes.delete']}><DropdownMenuItem onClick={() => handleCancel(note.id)}>
                                 <X className="mr-2 h-4 w-4" />
                                 Cancel
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>

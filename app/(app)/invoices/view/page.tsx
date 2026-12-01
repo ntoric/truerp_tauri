@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -230,33 +231,33 @@ function InvoiceViewContent() {
             <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void handleSendWhatsApp()} disabled={sendingWhatsApp}>
+            <Allow any="invoices.print"><Button variant="outline" onClick={() => void handleSendWhatsApp()} disabled={sendingWhatsApp}>
               {sendingWhatsApp ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <MessageCircle className="mr-2 h-4 w-4" />
               )}
               WhatsApp
-            </Button>
-            <Button variant="outline" onClick={() => void handleSendTelegram()} disabled={sendingTelegram}>
+            </Button></Allow>
+            <Allow any="invoices.print"><Button variant="outline" onClick={() => void handleSendTelegram()} disabled={sendingTelegram}>
               {sendingTelegram ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Send className="mr-2 h-4 w-4" />
               )}
               Telegram
-            </Button>
-            <Button variant="outline" onClick={() => setThermalPrintOpen(true)}>
+            </Button></Allow>
+            <Allow any="invoices.print"><Button variant="outline" onClick={() => setThermalPrintOpen(true)}>
               <ThermalPrinter className="mr-2 h-4 w-4" /> Thermal
-            </Button>
-            <Button variant="outline" onClick={() => void handleDownloadPdf()} disabled={downloading}>
+            </Button></Allow>
+            <Allow any="invoices.print"><Button variant="outline" onClick={() => void handleDownloadPdf()} disabled={downloading}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Download className="mr-2 h-4 w-4" />
               )}
               Download PDF
-            </Button>
+            </Button></Allow>
           </div>
         </div>
 

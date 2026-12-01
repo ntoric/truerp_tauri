@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -99,11 +100,11 @@ function PurchaseReturnViewContent() {
             </Button>
           </Link>
           {purchaseReturn.status === 'draft' && (
-            <Link href={`/purchase-returns/create?id=${purchaseReturn.id}`}>
+            <Allow any="purchase_returns.update"><Link href={`/purchase-returns/create?id=${purchaseReturn.id}`}>
               <Button variant="outline">
                 <Pencil className="mr-2 h-4 w-4" /> Edit
               </Button>
-            </Link>
+            </Link></Allow>
           )}
         </div>
 

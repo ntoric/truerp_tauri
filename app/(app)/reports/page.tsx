@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -670,7 +671,7 @@ export default function ReportsPage() {
               <span className="text-sm text-gray-500">Period</span>
               {periodSelect}
             </div>
-            <Button
+            <Allow any="reports.export"><Button
               type="button"
               variant="outline"
               size="sm"
@@ -679,7 +680,7 @@ export default function ReportsPage() {
             >
               <Download className="mr-2 h-4 w-4" />
               {exportingAll ? 'Exporting…' : 'Export all (ZIP)'}
-            </Button>
+            </Button></Allow>
             <Link href="/reports/index" className="text-sm font-medium text-blue-600 hover:underline">
               All reports →
             </Link>

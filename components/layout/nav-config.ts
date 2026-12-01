@@ -58,7 +58,7 @@ import {
   CreditCard,
   DeviceMobile,
 } from '@phosphor-icons/react'
-import { canManageUsers, isSuperAdmin } from '@/lib/roles'
+import { isSuperAdmin } from '@/lib/roles'
 import { canOpenPage } from '@/lib/permissions'
 
 export interface NavItem {
@@ -70,17 +70,13 @@ export interface NavItem {
   children?: NavItem[]
   /** When true, only owner / super_admin see this item */
   superAdminOnly?: boolean
-  /** When true, super admins and store admins see this item */
-  userManagementOnly?: boolean
 }
 
 export function filterNavForRole(items: NavItem[], role?: string | null): NavItem[] {
   const allowSuperAdmin = isSuperAdmin(role)
-  const allowUserManagement = canManageUsers(role)
   return items
     .map((item) => {
       if (item.superAdminOnly && !allowSuperAdmin) return null
-      if (item.userManagementOnly && !allowUserManagement) return null
       if (item.children) {
         const children = filterNavForRole(item.children, role)
         if (children.length === 0) return null
@@ -255,12 +251,12 @@ export const navItems: NavItem[] = [
     accent: '#dc2626',
     children: [
       { name: 'Stores', href: '/stores', icon: Storefront, superAdminOnly: true },
-      { name: 'User Management', href: '/user-management', icon: Users, userManagementOnly: true },
-      { name: 'Audit Trails', href: '/audit', icon: Scroll, superAdminOnly: true },
+      { name: 'User Management', href: '/user-management', icon: Users },
+      { name: 'Audit Trails', href: '/audit', icon: Scroll },
     ],
   },
   { name: 'Notifications', href: '/notifications', icon: Bell, accent: '#d97706' },
-  { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490', superAdminOnly: true },
+  { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490' },
   { name: 'Shop App', href: '/shop-app', icon: DeviceMobile, accent: '#be123c', superAdminOnly: true },
   { name: 'Support Requests', href: '/support-requests', icon: Ticket, accent: '#be123c', superAdminOnly: true },
   { name: 'Notification Center', href: '/notification-center', icon: BellRinging, accent: '#ea580c', superAdminOnly: true },

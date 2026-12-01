@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch } from '@/hooks/useAuth'
@@ -249,10 +250,10 @@ export default function PartyLedgerPage() {
                 <MessageCircle className="mr-2 h-4 w-4" />
                 WhatsApp
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setTelegramOpen(true)} disabled={!ledger}>
+              <Allow any={['parties.update', 'invoices.print']}><Button variant="outline" size="sm" onClick={() => setTelegramOpen(true)} disabled={!ledger}>
                 <Send className="mr-2 h-4 w-4 text-sky-600" />
                 Telegram Link
-              </Button>
+              </Button></Allow>
               <Button variant="outline" size="sm" onClick={shareEmail} disabled={!ledger}>
                 <Mail className="mr-2 h-4 w-4" />
                 Email Excel

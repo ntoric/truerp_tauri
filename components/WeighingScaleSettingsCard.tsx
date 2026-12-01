@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
@@ -99,7 +100,7 @@ export default function WeighingScaleSettingsCard() {
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-6">
+        <Allow any="settings.update" disable><form onSubmit={handleSave} className="space-y-6">
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <Label htmlFor="scale_enabled">Enable weighing scale integration</Label>
@@ -597,7 +598,7 @@ export default function WeighingScaleSettingsCard() {
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             Save Weighing Scale Settings
           </Button>
-        </form>
+        </form></Allow>
       </CardContent>
     </Card>
   )

@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -80,7 +82,7 @@ export default function ExpensesPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'expenses.delete')
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -320,9 +322,9 @@ export default function ExpensesPage() {
             <Link href="/expense-categories">
               <Button variant="outline"><Tags className="mr-2 h-4 w-4" /> Expense Categories</Button>
             </Link>
-            <Link href="/expenses/create">
+            <Allow any="expenses.create"><Link href="/expenses/create">
               <Button><Plus className="mr-2 h-4 w-4" /> Add Expense</Button>
-            </Link>
+            </Link></Allow>
           </PageHeaderActions>
         </div>
 
@@ -379,13 +381,13 @@ export default function ExpensesPage() {
                       <Button variant="outline" size="sm" onClick={handleExportExpenses}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button variant="outline" size="sm" onClick={handleBulkCancelExpenses}>
+                      <Allow any={['expenses.update', 'expenses.delete']}><Button variant="outline" size="sm" onClick={handleBulkCancelExpenses}>
                         Cancel
-                      </Button>
+                      </Button></Allow>
                       {canDelete && (
-                        <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteExpenses}>
+                        <Allow any="expenses.delete"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteExpenses}>
                           <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                        </Button>
+                        </Button></Allow>
                       )}
                     </div>
                   </div>
@@ -458,29 +460,29 @@ export default function ExpensesPage() {
                                 Preview
                               </DropdownMenuItem>
                               {e.status !== 'cancelled' && (
-                                <DropdownMenuItem onClick={() => router.push(`/expenses/edit/${e.id}`)}>
+                                <Allow any="expenses.update"><DropdownMenuItem onClick={() => router.push(`/expenses/edit/${e.id}`)}>
                                   <Pencil className="mr-2 h-4 w-4" />
                                   Edit
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               <DropdownMenuItem onClick={() => openThermalPrint(e)}>
                                 <ThermalPrinter className="mr-2 h-4 w-4" />
                                 Print
                               </DropdownMenuItem>
                               {e.status !== 'cancelled' && (
-                                <DropdownMenuItem onClick={() => handleCancelExpense(e.id)}>
+                                <Allow any={['expenses.update', 'expenses.delete']}><DropdownMenuItem onClick={() => handleCancelExpense(e.id)}>
                                   <X className="mr-2 h-4 w-4" />
                                   Cancel
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               {canDelete && (
-                                <DropdownMenuItem
+                                <Allow any="expenses.delete"><DropdownMenuItem
                                   onClick={() => handleDeleteExpense(e.id)}
                                   className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
                                   Delete
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>

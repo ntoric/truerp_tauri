@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -37,7 +39,7 @@ interface SalesReturn {
 export default function SalesReturnsPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'sales_returns.delete')
   const [returns, setReturns] = useState<SalesReturn[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -163,9 +165,9 @@ export default function SalesReturnsPage() {
       <div className="space-y-3">
         <div className="app-page-subheader">
           <h1 className="app-page-title">Sales Returns</h1>
-          <Link href="/sales-returns/create">
+          <Allow any="sales_returns.create"><Link href="/sales-returns/create">
             <Button><Plus className="mr-2 h-4 w-4" /> New Sales Return</Button>
-          </Link>
+          </Link></Allow>
         </div>
 
         <Card>
@@ -215,13 +217,13 @@ export default function SalesReturnsPage() {
                   <div className="mb-3 flex items-center gap-2 rounded-md border bg-gray-50 px-3 py-2">
                     <span className="text-sm text-gray-600">{selectedReturns.size} selected</span>
                     <div className="ml-auto flex gap-2">
-                      <Button variant="outline" size="sm" onClick={handleBulkProcessReturns}>
+                      <Allow any={['sales_returns.create', 'sales_returns.update']}><Button variant="outline" size="sm" onClick={handleBulkProcessReturns}>
                         <CheckCircle className="mr-1 h-3.5 w-3.5" /> Process
-                      </Button>
+                      </Button></Allow>
                       {canDelete && (
-                        <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteReturns}>
+                        <Allow any="sales_returns.delete"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteReturns}>
                           <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                        </Button>
+                        </Button></Allow>
                       )}
                     </div>
                   </div>
@@ -276,25 +278,25 @@ export default function SalesReturnsPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
+                              <Allow any="sales_returns.update"><DropdownMenuItem asChild>
                                 <Link href={`/sales-returns/create?id=${ret.id}`} className="flex items-center">
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
                                 </Link>
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                               {ret.status === 'draft' && (
-                                <DropdownMenuItem onClick={() => handleProcessReturn(ret.id)}>
+                                <Allow any={['sales_returns.create', 'sales_returns.update']}><DropdownMenuItem onClick={() => handleProcessReturn(ret.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Process
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
-                              <DropdownMenuItem
+                              <Allow any="sales_returns.delete"><DropdownMenuItem
                                 onClick={() => handleDeleteReturn(ret.id)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>

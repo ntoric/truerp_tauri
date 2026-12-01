@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '@/hooks/useAuth'
@@ -901,7 +902,7 @@ function ReportEmailSettingsCard() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button
+                <Allow any="settings.update"><Button
                   type="button"
                   variant="outline"
                   size="sm"
@@ -910,7 +911,7 @@ function ReportEmailSettingsCard() {
                 >
                   <Mail className="mr-2 h-4 w-4" />
                   {sending ? 'Sending…' : 'Send now (test)'}
-                </Button>
+                </Button></Allow>
                 <Button
                   type="button"
                   size="sm"
@@ -1178,7 +1179,7 @@ export default function DailyReportPage() {
                     <Copy className="mr-2 h-4 w-4" />
                     Copy
                   </Button>
-                  <DropdownMenu>
+                  <Allow any="reports.export"><DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button type="button" size="sm">
                         <Download className="mr-2 h-4 w-4" />
@@ -1207,7 +1208,7 @@ export default function DailyReportPage() {
                         Download JSON
                       </DropdownMenuItem>
                     </DropdownMenuContent>
-                  </DropdownMenu>
+                  </DropdownMenu></Allow>
                 </div>
               </CardHeader>
               <CardContent>
@@ -1368,7 +1369,7 @@ export default function DailyReportPage() {
                       <Copy className="mr-2 h-4 w-4" />
                       Copy
                     </Button>
-                    <DropdownMenu>
+                    <Allow any="reports.export"><DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" size="sm">
                           <Download className="mr-2 h-4 w-4" />
@@ -1405,7 +1406,7 @@ export default function DailyReportPage() {
                           Download JSON
                         </DropdownMenuItem>
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu></Allow>
                   </div>
                 )}
               </CardHeader>

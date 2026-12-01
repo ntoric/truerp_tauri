@@ -10,7 +10,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/parties': ['parties.read'],
   '/parties/create': ['parties.create', 'parties.update'],
   '/parties/ledger': ['parties.balances'],
-  '/products': ['products.read'],
+  '/products': ['products.read', 'products.create'],
   '/products/create': ['products.create'],
   '/products/edit': ['products.update'],
   '/categories': ['categories.manage'],
@@ -56,6 +56,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/reports/daily-profit': ['reports.profit'],
   '/reports/profit-loss': ['reports.profit'],
   '/reports/billwise-profit': ['reports.profit'],
+  '/reports/party-balance': ['reports.read'],
   '/gst': ['gst.read', 'gst.file'],
   '/e-invoicing': ['einvoice.manage'],
   '/staff': ['staff.read'],
@@ -72,12 +73,15 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/loyalty': ['loyalty.read', 'loyalty.manage'],
   '/notifications': ['notifications.read'],
   '/my-plan': ['plan.manage'],
+  '/user-management': ['users.read', 'users.create', 'users.update', 'users.delete'],
+  '/audit': ['audit.read'],
+  '/customer-portal': ['customer_portal.manage'],
   // Settings itself stays open: it holds each user's own account and appearance.
   '/settings/ca-share': ['settings.ca_share'],
   '/settings/reminders': ['notifications.reminders', 'settings.update'],
   '/settings/invoice-template': ['settings.print'],
   '/settings/party-statement': ['parties.balances', 'settings.update'],
-  '/settings/messaging': ['settings.read', 'settings.update'],
+  '/settings/messaging': ['settings.read', 'settings.update', 'parties.balances'],
   '/settings/telegram': ['settings.read', 'settings.update'],
   '/settings/whatsapp-invoice': ['settings.read', 'settings.update'],
 }
@@ -97,28 +101,14 @@ export function can(user: PermissionUser, ...keys: string[]): boolean {
 
 export function canOpenPage(user: PermissionUser, pathname: string): boolean {
   const key = PAGE_KEYS.find((k) => pathname === k || pathname.startsWith(`${k}/`))
+  if (pathname.startsWith('/reports/party-balance') && !can(user, 'parties.balances')) return false
   return !key || can(user, ...PAGE_PERMISSIONS[key])
 }
 
-/**
- * Permissions the picker should annotate: ticking them doesn't (fully) decide
- * what happens.
- */
+/** Shown next to a permission in the role editor when ticking it isn't enough. */
 export const PERMISSION_NOTES: Record<string, string> = {
-  ...Object.fromEntries(
-    [
-      'invoices.delete', 'payments.delete', 'payment_outs.delete', 'expenses.delete', 'credit_notes.delete',
-      'debit_notes.delete', 'discounts.manage', 'parties.import', 'customer_portal.manage', 'roles.manage',
-      'stores.manage', 'audit.read', 'settings.developer', 'data.import',
-    ].map((k) => [k, 'Super Admin only'])
-  ),
-  ...Object.fromEntries(
-    ['users.read', 'users.create', 'users.update', 'users.delete'].map((k) => [k, 'Admin role only'])
-  ),
-  ...Object.fromEntries(
-    ['invoices.change_price', 'products.cost_price', 'staff.salary', 'pos.close_any', 'parties.balances'].map((k) => [
-      k,
-      k === 'parties.balances' || k === 'staff.salary' ? 'Partly enforced' : 'Not enforced yet',
-    ])
-  ),
+  'parties.import': 'API only: the import screen is for Super Admins',
+  'data.import': 'API only: the import screen is for Super Admins',
+  'reports.export': 'Balance and cost exports also need those permissions',
+  'invoices.change_price': 'POS always uses saved prices',
 }

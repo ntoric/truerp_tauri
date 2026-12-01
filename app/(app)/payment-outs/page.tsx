@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -184,7 +186,7 @@ export default function PaymentOutsPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'payment_outs.delete')
   const { isDiscountEnabled } = useDiscount()
   const { accounts: bankAccounts, loading: bankAccountsLoading } = useBankAccounts()
   const { getDepositHint } = usePaymentMethodMappings()
@@ -758,12 +760,12 @@ export default function PaymentOutsPage() {
               Export
             </Button>
             <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
-              <DialogTrigger asChild>
+              <Allow any="payment_outs.create"><DialogTrigger asChild>
                 <Button className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />
                   Create Payment Out
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Create Payment Out</DialogTitle>
@@ -1133,19 +1135,19 @@ export default function PaymentOutsPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {p.status !== 'cancelled' && (
-                                  <DropdownMenuItem onClick={() => handleCancel(p.id)}>
+                                  <Allow any={['payment_outs.update', 'payment_outs.delete']}><DropdownMenuItem onClick={() => handleCancel(p.id)}>
                                     <X className="mr-2 h-4 w-4" />
                                     Cancel
-                                  </DropdownMenuItem>
+                                  </DropdownMenuItem></Allow>
                                 )}
                                 {canDelete && (
-                                  <DropdownMenuItem
+                                  <Allow any="payment_outs.delete"><DropdownMenuItem
                                     onClick={() => handleDelete(p.id)}
                                     className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     Delete
-                                  </DropdownMenuItem>
+                                  </DropdownMenuItem></Allow>
                                 )}
                               </DropdownMenuContent>
                             </DropdownMenu>

@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -320,9 +321,9 @@ export default function B2BShopManagerPage() {
                       <PackagePlus className="mr-1.5 h-4 w-4" /> List all in-stock ({summary.in_stock_not_listed})
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Allow any="products.create"><Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus className="mr-1.5 h-4 w-4" /> Add new product
-                  </Button>
+                  </Button></Allow>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

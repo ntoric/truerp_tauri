@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -979,12 +980,12 @@ export default function ProductsPage() {
                 setPluDuplicate({ isDuplicate: false })
               }
             }}>
-              <DialogTrigger asChild>
+              <Allow any="products.create"><DialogTrigger asChild>
                 <Button className="gap-2">
                   <Plus className="h-4 w-4" />
                   Create Product
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Create New Product</DialogTitle>
@@ -1361,9 +1362,9 @@ export default function ProductsPage() {
                 <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex justify-end gap-2 border-t bg-card px-6 py-4 sm:rounded-b-3xl">
                   <Button variant="outline" onClick={() => setShowCreateModal(false)}>Cancel</Button>
                   <Button variant="outline" onClick={handleSaveDraft}>Save as Draft</Button>
-                  <Button onClick={handleCreateItem} disabled={creating || itemCodeDuplicate.isDuplicate || pluDuplicate.isDuplicate}>
+                  <Allow any="products.create"><Button onClick={handleCreateItem} disabled={creating || itemCodeDuplicate.isDuplicate || pluDuplicate.isDuplicate}>
                     {creating ? 'Creating...' : 'Create Product'}
-                  </Button>
+                  </Button></Allow>
                 </div>
               </DialogContent>
             </Dialog>
@@ -1439,28 +1440,28 @@ export default function ProductsPage() {
                 </SelectContent>
               </Select>
               <div className="flex gap-2 ml-auto">
-                <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)} className="gap-2">
+                <Allow any="products.import"><Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)} className="gap-2">
                   <Upload className="h-4 w-4" />
                   Bulk Create
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-2">
+                </Button></Allow>
+                <Allow any="reports.export"><Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-2">
                   <Download className="h-4 w-4" />
                   Export CSV
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-2">
+                </Button></Allow>
+                <Allow any="reports.export"><Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-2">
                   <Download className="h-4 w-4" />
                   Export Excel
-                </Button>
+                </Button></Allow>
                 {selectedItems.size > 0 && (
                   <>
                     <Button variant="outline" size="sm" onClick={handleBulkPrintLabels} className="gap-2">
                       <Printer className="h-4 w-4" />
                       Print Labels ({selectedItems.size})
                     </Button>
-                    <Button variant="destructive" size="sm" onClick={handleBulkDelete} className="gap-2">
+                    <Allow any="products.delete"><Button variant="destructive" size="sm" onClick={handleBulkDelete} className="gap-2">
                       <Trash2 className="h-4 w-4" />
                       Delete ({selectedItems.size})
-                    </Button>
+                    </Button></Allow>
                   </>
                 )}
               </div>
@@ -1526,22 +1527,22 @@ export default function ProductsPage() {
                             <Eye className="h-4 w-4 mr-2" />
                             Preview
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => window.location.href = `/products/edit/${p.id}`}>
+                          <Allow any="products.update"><DropdownMenuItem onClick={() => window.location.href = `/products/edit/${p.id}`}>
                             <Edit className="h-4 w-4 mr-2" />
                             Edit
-                          </DropdownMenuItem>
+                          </DropdownMenuItem></Allow>
                           <DropdownMenuItem onClick={() => handlePrintLabel(p.id)}>
                             <Printer className="h-4 w-4 mr-2" />
                             Print Label
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleToggleActive(p.id, p.is_active)}>
+                          <Allow any="products.update"><DropdownMenuItem onClick={() => handleToggleActive(p.id, p.is_active)}>
                             <Power className="h-4 w-4 mr-2" />
                             {p.is_active ? 'Disable' : 'Enable'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDeleteProduct(p.id)} className="text-red-600">
+                          </DropdownMenuItem></Allow>
+                          <Allow any="products.delete"><DropdownMenuItem onClick={() => handleDeleteProduct(p.id)} className="text-red-600">
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete
-                          </DropdownMenuItem>
+                          </DropdownMenuItem></Allow>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -1882,9 +1883,9 @@ export default function ProductsPage() {
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowAddCategoryModal(false)}>Cancel</Button>
-              <Button onClick={handleCreateCategory} disabled={creatingCategory || !newCategory.name.trim()}>
+              <Allow any="categories.manage"><Button onClick={handleCreateCategory} disabled={creatingCategory || !newCategory.name.trim()}>
                 {creatingCategory ? 'Creating...' : 'Create'}
-              </Button>
+              </Button></Allow>
             </div>
           </div>
         </DialogContent>

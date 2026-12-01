@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { apiFetch } from '@/hooks/useAuth'
@@ -157,16 +158,16 @@ export default function PurchaseOrderDetailPage() {
           <div className="flex gap-2">
             {order.status === 'draft' && (
               <>
-                <Button variant="outline" onClick={() => router.push(`/purchase-orders/${order.id}/edit`)}>
+                <Allow any="purchases.update"><Button variant="outline" onClick={() => router.push(`/purchase-orders/${order.id}/edit`)}>
                   <Pencil className="mr-2 h-4 w-4" /> Edit
-                </Button>
-                <Button variant="destructive" onClick={handleDelete}>
+                </Button></Allow>
+                <Allow any="purchases.delete"><Button variant="destructive" onClick={handleDelete}>
                   <Trash2 className="mr-2 h-4 w-4" /> Delete
-                </Button>
-                <Button onClick={handleSubmit} disabled={submitting}>
+                </Button></Allow>
+                <Allow any={['purchases.create', 'purchases.update']}><Button onClick={handleSubmit} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   Submit Order
-                </Button>
+                </Button></Allow>
               </>
             )}
           </div>

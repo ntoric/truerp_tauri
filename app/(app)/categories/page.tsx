@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -377,9 +378,9 @@ export default function CategoriesPage() {
             <Button variant="outline" onClick={() => setShowDraftsModal(true)}>
               <FileText className="mr-2 h-4 w-4" /> Drafts
             </Button>
-            <Button onClick={() => { setEditingCategory(null); setFormData({ name: '', description: '', is_active: true }); setIsDialogOpen(true) }}>
+            <Allow any="categories.manage"><Button onClick={() => { setEditingCategory(null); setFormData({ name: '', description: '', is_active: true }); setIsDialogOpen(true) }}>
               <Plus className="mr-2 h-4 w-4" /> Add Category
-            </Button>
+            </Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -387,15 +388,15 @@ export default function CategoriesPage() {
           {selectedCategories.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <span className="text-sm text-gray-600">{selectedCategories.size} selected</span>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
+              <Allow any="categories.manage"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
                 <Power className="mr-2 h-4 w-4" /> Enable
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
+              </Button></Allow>
+              <Allow any="categories.manage"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
                 <Power className="mr-2 h-4 w-4" /> Disable
-              </Button>
-              <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+              </Button></Allow>
+              <Allow any="categories.manage"><Button variant="destructive" size="sm" onClick={handleBulkDelete}>
                 <Trash2 className="mr-2 h-4 w-4" /> Delete
-              </Button>
+              </Button></Allow>
             </div>
           )}
           <CardContent className="p-0">
@@ -455,18 +456,18 @@ export default function CategoriesPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleEdit(cat)}>
+                          <Allow any="categories.manage"><DropdownMenuItem onClick={() => handleEdit(cat)}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleToggleActive(cat.id, cat.is_active)}>
+                          </DropdownMenuItem></Allow>
+                          <Allow any="categories.manage"><DropdownMenuItem onClick={() => handleToggleActive(cat.id, cat.is_active)}>
                             <Power className="mr-2 h-4 w-4" />
                             {cat.is_active ? 'Disable' : 'Enable'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDelete(cat.id)} className="text-red-600">
+                          </DropdownMenuItem></Allow>
+                          <Allow any="categories.manage"><DropdownMenuItem onClick={() => handleDelete(cat.id)} className="text-red-600">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
-                          </DropdownMenuItem>
+                          </DropdownMenuItem></Allow>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

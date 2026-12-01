@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -655,11 +656,11 @@ export default function CashBankPage() {
                 if (!open) setAddMoneyAccountId(CASH_IN_HAND_VALUE)
               }}
             >
-              <DialogTrigger asChild>
+              <Allow any="cash_bank.manage"><DialogTrigger asChild>
                 <Button className="gap-2">
                   <Plus className="h-4 w-4" /> Add Money
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Add Money</DialogTitle>
@@ -706,11 +707,11 @@ export default function CashBankPage() {
                 if (!open) setReduceMoneyAccountId(CASH_IN_HAND_VALUE)
               }}
             >
-              <DialogTrigger asChild>
+              <Allow any="cash_bank.manage"><DialogTrigger asChild>
                 <Button variant="outline" className="gap-2">
                   <Minus className="h-4 w-4" /> Reduce Money
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Reduce Money</DialogTitle>
@@ -760,11 +761,11 @@ export default function CashBankPage() {
                 }
               }}
             >
-              <DialogTrigger asChild>
+              <Allow any="cash_bank.manage"><DialogTrigger asChild>
                 <Button variant="outline" className="gap-2">
                   <ArrowRightLeft className="h-4 w-4" /> Transfer
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Transfer Money</DialogTitle>
@@ -817,11 +818,11 @@ export default function CashBankPage() {
               </DialogContent>
             </Dialog>
             <Dialog open={showAddAccount} onOpenChange={setShowAddAccount}>
-              <DialogTrigger asChild>
+              <Allow any="cash_bank.manage"><DialogTrigger asChild>
                 <Button variant="outline" className="gap-2">
                   <Building2 className="h-4 w-4" /> Add Account
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger></Allow>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Add Bank Account</DialogTitle>
@@ -993,7 +994,7 @@ export default function CashBankPage() {
                             <p className="text-base font-bold text-gray-900">{formatCurrency(account.balance)}</p>
                             <p className="text-xs text-gray-500">Balance</p>
                           </div>
-                          <Button
+                          <Allow any="cash_bank.manage"><Button
                             variant={account.is_primary ? 'secondary' : 'outline'}
                             size="sm"
                             onClick={(e) => {
@@ -1005,8 +1006,8 @@ export default function CashBankPage() {
                           >
                             <Star className={`h-4 w-4 mr-1 ${account.is_primary ? 'fill-amber-500 text-amber-500' : ''}`} />
                             {account.is_primary ? 'Primary' : 'Set Primary'}
-                          </Button>
-                          <Button
+                          </Button></Allow>
+                          <Allow any="cash_bank.manage"><Button
                             variant="ghost"
                             size="icon"
                             onClick={(e) => {
@@ -1015,7 +1016,7 @@ export default function CashBankPage() {
                             }}
                           >
                             <Trash2 className="h-4 w-4 text-red-600" />
-                          </Button>
+                          </Button></Allow>
                         </div>
                       </div>
                     ))}
