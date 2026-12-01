@@ -156,7 +156,7 @@ function EstimateViewContent() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-4xl space-y-6">
+      <div className="w-full space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href="/estimates">
             <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>

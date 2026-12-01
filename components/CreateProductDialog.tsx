@@ -694,7 +694,7 @@ export default function CreateProductDialog({
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <Allow any="products.cost_price"><div className="space-y-2">
                   <Label>Purchase Price</Label>
                   <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-1 min-[420px]:grid-cols-2' : 'grid-cols-1')}>
                     <div className="space-y-2">
@@ -722,7 +722,7 @@ export default function CreateProductDialog({
                       </Select>
                     )}
                   </div>
-                </div>
+                </div></Allow>
               </div>
 
               <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-1 min-[420px]:grid-cols-2' : 'grid-cols-1')}>

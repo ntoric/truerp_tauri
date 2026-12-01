@@ -6,7 +6,8 @@ import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { BrandAvatar } from '@/components/ui/brand-avatar'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { apiFetch } from '@/hooks/useAuth'
+import { apiFetch, useAuth } from '@/hooks/useAuth'
+import { can } from '@/lib/permissions'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import SummaryStat from '@/components/widgets/SummaryStat'
 import PageHeader from '@/components/layout/PageHeader'
@@ -105,7 +106,11 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
-  const [balanceFilter, setBalanceFilter] = useState('all')
+  const [balanceFilterState, setBalanceFilter] = useState('all')
+  const { user } = useAuth()
+  const canSeeBalances = can(user, 'parties.balances')
+  // The filter would reveal who owes what, so it goes away with the balances.
+  const balanceFilter = canSeeBalances ? balanceFilterState : 'all'
   const [selectedParties, setSelectedParties] = useState<Set<string>>(new Set())
   const [selectAllMatching, setSelectAllMatching] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -294,7 +299,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
         'Mobile',
         'Email',
         'Party Type',
-        'Balance',
+        ...(canSeeBalances ? ['Balance'] : []),
         'Credit Limit',
         'Loyalty Points',
         'Loyalty Cashback',
@@ -315,7 +320,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
         p.phone || '',
         p.email || '',
         p.party_type === 'customer' ? 'Customer' : 'Vendor',
-        p.balance,
+        ...(canSeeBalances ? [p.balance] : []),
         p.credit_limit,
         p.party_type === 'customer' ? p.loyalty_points ?? 0 : '',
         p.party_type === 'customer' ? p.loyalty_cash ?? 0 : '',
@@ -569,7 +574,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
     }
   }
 
-  const colSpan = 10 - (typeLocked ? 1 : 0) - (partyType === 'vendor' ? 1 : 0)
+  const colSpan = 10 - (typeLocked ? 1 : 0) - (partyType === 'vendor' ? 1 : 0) - (canSeeBalances ? 0 : 1)
 
   return (
     <DashboardLayout>
@@ -681,7 +686,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                   <FieldError message={fieldErrors.party_type} />
                 </div>
                 <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-                  <div className="space-y-1">
+                  <Allow any="parties.balances"><div className="space-y-1">
                     <Label htmlFor="opening_balance">Opening Balance</Label>
                     <Input
                       id="opening_balance"
@@ -691,7 +696,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                       className={cn(fieldErrors.opening_balance && 'border-red-500')}
                     />
                     <FieldError message={fieldErrors.opening_balance} />
-                  </div>
+                  </div></Allow>
                   <div className="space-y-1">
                     <Label htmlFor="credit_limit">Credit Limit</Label>
                     <Input
@@ -817,10 +822,10 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                   </Select>
                 </div>
                 <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-                  <div>
+                  <Allow any="parties.balances"><div>
                     <Label htmlFor="edit_opening_balance">Opening Balance</Label>
                     <Input id="edit_opening_balance" type="number" value={formData.opening_balance} onChange={e => setFormData({ ...formData, opening_balance: parseFloat(e.target.value) || 0 })} />
-                  </div>
+                  </div></Allow>
                   <div>
                     <Label htmlFor="edit_credit_limit">Credit Limit</Label>
                     <Input id="edit_credit_limit" type="number" value={formData.credit_limit} onChange={e => setFormData({ ...formData, credit_limit: parseFloat(e.target.value) || 0 })} />
@@ -888,8 +893,8 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
         {showStats && (
           <div id="parties-stats" className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <SummaryStat label="All Parties" value={stats.total_parties} />
-            <SummaryStat tone="success" label="To Collect" value={formatCurrency(stats.to_collect)} />
-            <SummaryStat tone="danger" label="To Pay" value={formatCurrency(stats.to_pay)} />
+            <Allow any="parties.balances"><SummaryStat tone="success" label="To Collect" value={formatCurrency(stats.to_collect)} /></Allow>
+            <Allow any="parties.balances"><SummaryStat tone="danger" label="To Pay" value={formatCurrency(stats.to_pay)} /></Allow>
           </div>
         )}
 
@@ -917,7 +922,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={balanceFilter} onValueChange={handleBalanceFilterChange}>
+                <Allow any="parties.balances"><Select value={balanceFilter} onValueChange={handleBalanceFilterChange}>
                   <SelectTrigger className="w-[140px]">
                     <SelectValue placeholder="Balance" />
                   </SelectTrigger>
@@ -926,7 +931,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                     <SelectItem value="to_collect">To Collect</SelectItem>
                     <SelectItem value="to_pay">To Pay</SelectItem>
                   </SelectContent>
-                </Select>
+                </Select></Allow>
               </div>
               {selectedCount > 0 && (
                 <div className="flex gap-2">
@@ -1017,7 +1022,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                       <th className="pb-3 font-medium">Mobile</th>
                       {!typeLocked && <th className="pb-3 font-medium">Party Type</th>}
                       {partyType !== 'vendor' && <th className="pb-3 font-medium">Loyalty</th>}
-                      <th className="pb-3 font-medium">Balance</th>
+                      {canSeeBalances && <th className="pb-3 font-medium">Balance</th>}
                       <th className="pb-3 font-medium">Created</th>
                       <th className="pb-3 font-medium">Last Updated</th>
                       <th className="pb-3 font-medium">Actions</th>
@@ -1086,6 +1091,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                               : '—'}
                           </td>
                         )}
+                        {canSeeBalances && (
                         <td className="py-3">
                           <div className="flex items-center gap-1">
                             {p.balance > 0 ? (
@@ -1103,6 +1109,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                             )}
                           </div>
                         </td>
+                        )}
                         <td className="py-3 whitespace-nowrap text-gray-600">
                           {p.created_at ? formatDate(p.created_at) : '—'}
                         </td>

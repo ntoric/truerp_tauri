@@ -83,7 +83,7 @@ function useOfflineSyncState(): OfflineSyncValue {
       // Rewriting the full product cache blocks barcode keystrokes. Never do it on POS.
       if (result.synced > 0 && !posBillingActiveRef.current) {
         try {
-          const res = await apiFetch('/products', { timeoutMs: 8000 })
+          const res = await apiFetch('/products?for=pos', { timeoutMs: 8000 })
           if (res.ok) {
             const data = await res.json()
             await offlineStorage.cacheProducts(Array.isArray(data) ? data : [])

@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -212,6 +214,7 @@ function useDebounced<T>(value: T, delay = 350) {
 
 export default function StockMovementPage() {
   const { user, loading: authLoading } = useAuth()
+  const canSeeCost = can(user, 'products.cost_price')
   const initial = presetRange('this_month')!
 
   const [preset, setPreset] = useState<DatePreset>('this_month')
@@ -403,11 +406,9 @@ export default function StockMovementPage() {
             'Qty In',
             'Qty Out',
             'Stock',
-            'Transaction Cost',
-            'Stock Value',
-            'Total',
+            ...(canSeeCost ? ['Transaction Cost', 'Stock Value', 'Total'] : []),
             'Sale Price',
-            'Profit',
+            ...(canSeeCost ? ['Profit'] : []),
           ],
           ...json.data.map((r) => [
             r.date,
@@ -422,11 +423,9 @@ export default function StockMovementPage() {
             r.qty_in || '',
             r.qty_out || '',
             r.stock,
-            r.unit_cost.toFixed(2),
-            r.stock_value.toFixed(2),
-            r.total.toFixed(2),
+            ...(canSeeCost ? [r.unit_cost.toFixed(2), r.stock_value.toFixed(2), r.total.toFixed(2)] : []),
             r.has_sale_price ? r.sale_price.toFixed(2) : '',
-            r.has_sale_price ? r.profit.toFixed(2) : '',
+            ...(canSeeCost ? [r.has_sale_price ? r.profit.toFixed(2) : ''] : []),
           ]),
         ],
         { label: 'Exporting stock movements' },
@@ -595,7 +594,7 @@ export default function StockMovementPage() {
               tone="brand"
               icon={Package}
               label="Opening stock"
-              value={formatCurrency(summary.opening_value)}
+              value={canSeeCost ? formatCurrency(summary.opening_value) : formatQty(summary.opening_qty, singleUnit)}
               hint={`${formatQty(summary.opening_qty, singleUnit)}${summaryData?.opening_closing_filtered ? ' · all types' : ''}`}
             />
             <SummaryStat
@@ -603,7 +602,7 @@ export default function StockMovementPage() {
               icon={ArrowDownToLine}
               label="Qty in"
               value={formatQty(summary.in_qty, singleUnit)}
-              hint={`Purchases ${formatCurrency(summary.purchase_cost)}`}
+              hint={canSeeCost ? `Purchases ${formatCurrency(summary.purchase_cost)}` : undefined}
             />
             <SummaryStat
               tone="warning"
@@ -616,16 +615,16 @@ export default function StockMovementPage() {
               tone="brand"
               icon={Warehouse}
               label="Closing stock"
-              value={formatCurrency(summary.closing_value)}
+              value={canSeeCost ? formatCurrency(summary.closing_value) : formatQty(summary.closing_qty, singleUnit)}
               hint={`${formatQty(summary.closing_qty, singleUnit)}${summaryData?.opening_closing_filtered ? ' · all types' : ''}`}
             />
-            <SummaryStat
+            <Allow any="products.cost_price"><SummaryStat
               tone={summary.profit >= 0 ? 'success' : 'danger'}
               icon={TrendingUp}
               label="Gross profit"
               value={formatCurrency(summary.profit)}
               hint={`COGS ${formatCurrency(summary.cogs)}`}
-            />
+            /></Allow>
           </div>
         )}
 
@@ -685,11 +684,11 @@ export default function StockMovementPage() {
                         <th className="px-3 py-2.5 text-right font-medium">Qty In</th>
                         <th className="px-3 py-2.5 text-right font-medium">Qty Out</th>
                         <th className="px-3 py-2.5 text-right font-medium">Stock</th>
-                        <th className="px-3 py-2.5 text-right font-medium">Txn Cost</th>
-                        <th className="px-3 py-2.5 text-right font-medium">Stock Value</th>
-                        <th className="px-3 py-2.5 text-right font-medium">Total</th>
+                        <Allow any="products.cost_price"><th className="px-3 py-2.5 text-right font-medium">Txn Cost</th></Allow>
+                        <Allow any="products.cost_price"><th className="px-3 py-2.5 text-right font-medium">Stock Value</th></Allow>
+                        <Allow any="products.cost_price"><th className="px-3 py-2.5 text-right font-medium">Total</th></Allow>
                         <th className="px-3 py-2.5 text-right font-medium">Sale Price</th>
-                        <th className="px-3 py-2.5 text-right font-medium">Profit</th>
+                        <Allow any="products.cost_price"><th className="px-3 py-2.5 text-right font-medium">Profit</th></Allow>
                       </tr>
                     </thead>
                     <tbody>
@@ -745,21 +744,21 @@ export default function StockMovementPage() {
                             <td className="px-3 py-2.5 text-right font-medium text-gray-900">
                               {formatQty(r.stock, r.unit)}
                             </td>
-                            <td
+                            <Allow any="products.cost_price"><td
                               className="px-3 py-2.5 text-right text-gray-700"
                               title={r.cost_estimated ? 'Estimated from product purchase price' : undefined}
                             >
                               {formatCurrency(r.unit_cost)}
                               {r.cost_estimated && <span className="text-amber-600">*</span>}
-                            </td>
-                            <td className="px-3 py-2.5 text-right text-gray-900">{formatCurrency(r.stock_value)}</td>
-                            <td className="px-3 py-2.5 text-right font-medium text-gray-900">
+                            </td></Allow>
+                            <Allow any="products.cost_price"><td className="px-3 py-2.5 text-right text-gray-900">{formatCurrency(r.stock_value)}</td></Allow>
+                            <Allow any="products.cost_price"><td className="px-3 py-2.5 text-right font-medium text-gray-900">
                               {formatCurrency(r.total)}
-                            </td>
+                            </td></Allow>
                             <td className="px-3 py-2.5 text-right text-gray-700">
                               {r.has_sale_price ? formatCurrency(r.sale_price) : '—'}
                             </td>
-                            <td
+                            <Allow any="products.cost_price"><td
                               className={cn(
                                 'px-3 py-2.5 text-right font-semibold',
                                 !r.has_sale_price
@@ -770,7 +769,7 @@ export default function StockMovementPage() {
                               )}
                             >
                               {r.has_sale_price ? formatCurrency(r.profit) : '—'}
-                            </td>
+                            </td></Allow>
                           </tr>
                         )
                       })}
@@ -787,13 +786,13 @@ export default function StockMovementPage() {
               </>
             )}
 
-            <p className="mt-4 text-xs text-gray-500">
+            <Allow any="products.cost_price"><p className="mt-4 text-xs text-gray-500">
               Stock and stock value are the item&apos;s running position after each transaction, replayed from approved
               ledger entries at weighted average cost. Transaction cost is the purchase cost for inflows and the average
               cost for outflows. Total is the sale value for sales and returns, and the cost value otherwise. Sale price
               is the invoice unit price after item discount, excluding tax. Profit = (sale price − cost) × qty.
               <span className="text-amber-600"> *</span> Cost estimated from the product purchase price.
-            </p>
+            </p></Allow>
           </CardContent>
         </Card>
       </div>

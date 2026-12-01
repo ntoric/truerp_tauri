@@ -1,5 +1,6 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -164,6 +165,7 @@ export default function ProductsPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
+  const canSeeCost = can(user, 'products.cost_price')
   const { isDiscountEnabled } = useDiscount()
   const canUseCameraBarcodeScanner = isSuperAdmin(user?.role)
   const {
@@ -1223,7 +1225,7 @@ export default function ProductsPage() {
                         </div>
                       </div>
                       
-                      <div className="space-y-2">
+                      <Allow any="products.cost_price"><div className="space-y-2">
                         <Label>Purchase Price</Label>
                         <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-2' : 'grid-cols-1')}>
                           <div className="space-y-2">
@@ -1251,7 +1253,7 @@ export default function ProductsPage() {
                             </Select>
                           )}
                         </div>
-                      </div>
+                      </div></Allow>
                     </div>
                     
                     <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-2' : 'grid-cols-1')}>
@@ -1479,7 +1481,7 @@ export default function ProductsPage() {
                   <TableHead>SKU</TableHead>
                   <SortableProductHead label="Category" column="category" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
                   <SortableProductHead label="Sale Price" column="sale_price" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="text-right" />
-                  <SortableProductHead label="Purchase Price" column="purchase_price" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="text-right" />
+                  <Allow any="products.cost_price"><SortableProductHead label="Purchase Price" column="purchase_price" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="text-right" /></Allow>
                   <SortableProductHead label="Stock" column="stock" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="text-right" />
                   <TableHead className="text-center">Actions</TableHead>
                 </TableRow>
@@ -1505,7 +1507,7 @@ export default function ProductsPage() {
                     <TableCell>{p.sku}</TableCell>
                     <TableCell>{p.category}</TableCell>
                     <TableCell className="text-right">{formatCurrency(p.sale_price)}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(p.purchase_price)}</TableCell>
+                    <Allow any="products.cost_price"><TableCell className="text-right">{formatCurrency(p.purchase_price)}</TableCell></Allow>
                     <TableCell className="text-right">
                       {p.is_service ? (
                         '—'
@@ -1550,7 +1552,7 @@ export default function ProductsPage() {
                 ))}
                 {products.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="px-4 py-4">
+                    <TableCell colSpan={canSeeCost ? 8 : 7} className="px-4 py-4">
                       <PremiumEmpty
                         icon={Package}
                         title="No products found"
@@ -1743,10 +1745,10 @@ export default function ProductsPage() {
                       <p className="text-xs text-gray-500">Sale Price</p>
                       <p className="text-lg font-semibold text-green-600">{formatCurrency(previewProduct.sale_price)}</p>
                     </div>
-                    <div>
+                    <Allow any="products.cost_price"><div>
                       <p className="text-xs text-gray-500">Purchase Price</p>
                       <p className="text-lg font-semibold">{formatCurrency(previewProduct.purchase_price)}</p>
-                    </div>
+                    </div></Allow>
                     {previewProduct.mrp && (
                       <div>
                         <p className="text-xs text-gray-500">MRP</p>

@@ -159,8 +159,11 @@ export function estimateLoyaltyEarnedOnSale(
   settings: LoyaltySettings | null,
   billAmount: number,
   lines: LoyaltyEarnLine[],
-  billDiscount: number
+  billDiscount: number,
+  /** False when costs are hidden from the user, so profit can't be estimated. */
+  costsKnown = true
 ): number {
+  if (!costsKnown && (isCategoryLoyalty(settings) || isMarginLoyalty(settings))) return 0
   if (isCategoryLoyalty(settings)) {
     return categoryLoyaltyEarn(settings, billAmount, lines, billDiscount).value
   }

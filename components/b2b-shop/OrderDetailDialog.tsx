@@ -255,7 +255,7 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                   )}
                   {order.buyer_gstin && <p className="text-xs text-slate-500">GSTIN {order.buyer_gstin}</p>}
                   {detail.party && (
-                    <p className="text-xs text-slate-500">
+                    <Allow any="parties.balances"><p className="text-xs text-slate-500">
                       Party balance:{' '}
                       <span className={cn('font-medium', detail.party.balance > 0 ? 'text-amber-700' : 'text-slate-700')}>
                         {formatCurrency(detail.party.balance)}
@@ -264,7 +264,7 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                       <Link href={`/parties/ledger?party_id=${detail.party.id}`} className="text-blue-600 hover:underline">
                         Ledger
                       </Link>
-                    </p>
+                    </p></Allow>
                   )}
                   <BuyerMatchNote order={order} partyName={detail.party?.name} />
                 </div>

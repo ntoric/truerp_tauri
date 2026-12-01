@@ -48,7 +48,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
-import { isSuperAdmin } from '@/lib/roles'
+import { can } from '@/lib/permissions'
 import { isInitialInvestmentMethod } from '@/lib/paymentSplits'
 
 const CASH_IN_HAND_VALUE = 'cash'
@@ -159,7 +159,7 @@ interface CashBankSummary {
 export default function CashBankPage() {
   const { user, loading: authLoading } = useAuth()
   const { confirm, confirmDialog } = useConfirmDialog()
-  const canDeleteTransactions = isSuperAdmin(user?.role)
+  const canDeleteTransactions = can(user, 'cash_bank.delete')
   const [summary, setSummary] = useState<CashBankSummary | null>(null)
   const [transactions, setTransactions] = useState<CashTransaction[]>([])
   const [loading, setLoading] = useState(true)
@@ -527,9 +527,16 @@ export default function CashBankPage() {
     }))) return
     try {
       const res = await apiFetch(`/cash-bank/transactions/${transactionId}`, { method: 'DELETE' })
-      if (res.ok) fetchData()
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        notifyError(data?.error || 'Failed to delete transaction')
+        return
+      }
+      notifySuccess('Transaction deleted')
+      fetchData()
     } catch (err) {
       console.error(err)
+      notifyError('Failed to delete transaction')
     }
   }
 

@@ -453,7 +453,7 @@ export default function EditProductPage() {
                   <FieldError message={fieldErrors.category} />
                 </div>
 
-                <div className="space-y-2">
+                <Allow any="products.cost_price"><div className="space-y-2">
                   <Label htmlFor="purchase_price">Purchase Price</Label>
                   <Input
                     id="purchase_price"
@@ -463,7 +463,7 @@ export default function EditProductPage() {
                     onChange={(e) => handleChange('purchase_price', parseFloat(e.target.value) || 0)}
                   />
                   <FieldError message={fieldErrors.purchase_price} />
-                </div>
+                </div></Allow>
 
                 <div className="space-y-2">
                   <Label htmlFor="sale_price">Sale Price</Label>
@@ -603,7 +603,7 @@ export default function EditProductPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <Allow any="products.cost_price"><div className="space-y-2">
                       <Label>Purchase Price</Label>
                       <div className={cn('grid gap-4', formData.gst_enabled ? 'grid-cols-2' : 'grid-cols-1')}>
                         <div className="space-y-2">
@@ -631,7 +631,7 @@ export default function EditProductPage() {
                           </Select>
                         )}
                       </div>
-                    </div>
+                    </div></Allow>
                   </div>
 
                   <div className={cn('grid gap-4', formData.gst_enabled ? 'grid-cols-2' : 'grid-cols-1')}>

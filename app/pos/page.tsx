@@ -1,7 +1,9 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { apiFetch } from '@/hooks/useAuth'
+import { useAuth, apiFetch } from '@/hooks/useAuth'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import { useOfflineSync } from '@/hooks/useOfflineSync'
 import { Button } from '@/components/ui/button'
@@ -386,6 +388,7 @@ function CartPurchasePriceHint({
 }
 
 export default function POSPage() {
+  const { user } = useAuth()
   const { syncStatus, isSyncing, manualSync, checkSyncStatus, setPOSBillingActive } = useOfflineSync()
   const [products, setProducts] = useState<Product[]>([])
   const [parties, setParties] = useState<Party[]>([])
@@ -556,7 +559,7 @@ export default function POSPage() {
 
   const loadProducts = async () => {
     try {
-      const res = await apiFetch('/products', { timeoutMs: 8000 })
+      const res = await apiFetch('/products?for=pos', { timeoutMs: 8000 })
       if (res.ok) {
         const data = await res.json()
         const list = asArray<Product>(data)
@@ -1138,7 +1141,8 @@ export default function POSPage() {
         unit_price: productSaleUnitPrice(item.product),
         unit_cost: Number(item.product.purchase_price || 0),
       })),
-      saleDiscount + loyaltyDisc
+      saleDiscount + loyaltyDisc,
+      can(user, 'pos.cost_price')
     )
   }
 
@@ -1470,6 +1474,11 @@ export default function POSPage() {
       const rawItems = Array.isArray(parsed) ? parsed : (parsed.items || [])
       const cartData = rawItems.map((item) => ({
         ...item,
+        // Whoever saved the draft may not have been allowed to see costs.
+        product: {
+          ...item.product,
+          purchase_price: products.find((p) => p.id === item.product.id)?.purchase_price ?? item.product.purchase_price,
+        },
         total: cartLineTotal(item.product, item.quantity),
       }))
       const party = parties.find(p => p.id === draft.party_id)
@@ -2512,8 +2521,10 @@ export default function POSPage() {
                                 Sale <span className="font-semibold text-blue-600">{formatCurrency(product.sale_price)}</span>
                               </p>
                               <p>
-                                Purchase <span className="font-medium text-gray-800">{formatCurrency(Number(product.purchase_price || 0))}</span>
-                                {' · '}
+                                <Allow any="pos.cost_price">
+                                  Purchase <span className="font-medium text-gray-800">{formatCurrency(Number(product.purchase_price || 0))}</span>
+                                  {' · '}
+                                </Allow>
                                 Stock <span className={Number(product.stock_qty || 0) <= 0 ? 'font-medium text-red-500' : 'font-medium text-gray-800'}>{formatQty(product.stock_qty)}</span>
                               </p>
                             </div>
@@ -2959,12 +2970,12 @@ export default function POSPage() {
                         {formatCurrency(item.total)}
                       </p>
                     </CartHoverPopover>
-                    <CartPurchasePriceHint
+                    <Allow any="pos.cost_price"><CartPurchasePriceHint
                       purchasePrice={item.product.purchase_price}
                       quantity={item.quantity}
                       unit={item.product.unit}
                       salePrice={item.product.sale_price}
-                    />
+                    /></Allow>
                     <Button
                       size="sm"
                       variant="ghost"

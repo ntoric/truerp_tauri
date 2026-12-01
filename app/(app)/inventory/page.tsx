@@ -1,5 +1,6 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
@@ -233,6 +234,7 @@ function TableSkeletonRows({ cols, rows = 8 }: { cols: number; rows?: number }) 
 export default function InventoryPage() {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
+  const canSeeCost = can(user, 'products.cost_price')
   const canUseCameraBarcodeScanner = isSuperAdmin(user?.role)
   const canOverrideOpeningStock = isSuperAdmin(user?.role)
   const { confirm, confirmDialog } = useConfirmDialog()
@@ -1342,13 +1344,12 @@ export default function InventoryPage() {
       await downloadCsv(
         `stock_balance_${accountingExportDateStamp()}.csv`,
         [
-          ['Product', 'SKU', 'Stock Qty', 'Cost Price', 'Value', 'Outlet'],
+          ['Product', 'SKU', 'Stock Qty', ...(canSeeCost ? ['Cost Price', 'Value'] : []), 'Outlet'],
           ...rows.map((item) => [
             item.product_name,
             item.sku,
             item.stock_qty,
-            item.cost_price.toFixed(2),
-            item.value.toFixed(2),
+            ...(canSeeCost ? [item.cost_price.toFixed(2), item.value.toFixed(2)] : []),
             item.outlet_name || item.outlet_id,
           ]),
         ],
@@ -1378,14 +1379,14 @@ export default function InventoryPage() {
       await downloadCsv(
         `stock_entries_${accountingExportDateStamp()}.csv`,
         [
-          ['Item', 'SKU', 'Type', 'Approval', 'Quantity', 'Cost Price', 'Batch No', 'Item Code', 'Outlet', 'Date', 'Notes'],
+          ['Item', 'SKU', 'Type', 'Approval', 'Quantity', ...(canSeeCost ? ['Cost Price'] : []), 'Batch No', 'Item Code', 'Outlet', 'Date', 'Notes'],
           ...rows.map((entry) => [
             entry.product?.name || entry.item_name,
             entry.product?.sku || '',
             entry.entry_type,
             entry.approval_status || 'approved',
             entry.quantity,
-            entry.cost_price.toFixed(2),
+            ...(canSeeCost ? [entry.cost_price.toFixed(2)] : []),
             entry.batch_no || '',
             entry.item_code || '',
             entry.outlet_name || entry.outlet_id,
@@ -1447,7 +1448,7 @@ export default function InventoryPage() {
       await downloadCsv(
         `inventory_stocks_${accountingExportDateStamp()}.csv`,
         [
-          ['Product', 'SKU', 'Batch', 'Expiry', 'Initial Qty', 'Quantity', 'Reserved', 'Available', 'Avg Cost', 'Outlet', 'Last Updated'],
+          ['Product', 'SKU', 'Batch', 'Expiry', 'Initial Qty', 'Quantity', 'Reserved', 'Available', ...(canSeeCost ? ['Avg Cost'] : []), 'Outlet', 'Last Updated'],
           ...rows.map((stock) => [
             stock.product?.name || '',
             stock.product?.sku || '',
@@ -1457,7 +1458,7 @@ export default function InventoryPage() {
             stock.quantity,
             stock.reserved_qty,
             stock.available_qty,
-            stock.average_cost.toFixed(2),
+            ...(canSeeCost ? [stock.average_cost.toFixed(2)] : []),
             stock.outlet_name || stock.outlet_id,
             new Date(stock.last_updated).toLocaleDateString(),
           ]),
@@ -1679,14 +1680,14 @@ export default function InventoryPage() {
                         onChange={(e) => setNewEntry({ ...newEntry, quantity: parseFloat(e.target.value) || 0 })}
                       />
                     </div>
-                    <div className="space-y-2">
+                    <Allow any="products.cost_price"><div className="space-y-2">
                       <Label>Cost Price</Label>
                       <Input
                         type="number"
                         value={newEntry.cost_price}
                         onChange={(e) => setNewEntry({ ...newEntry, cost_price: parseFloat(e.target.value) || 0 })}
                       />
-                    </div>
+                    </div></Allow>
                     <div className="space-y-2">
                       <Label>Item code</Label>
                       <div className="flex gap-2">
@@ -1959,14 +1960,14 @@ export default function InventoryPage() {
                         onChange={(e) => setEditingEntry({ ...editingEntry, quantity: parseFloat(e.target.value) || 0 })}
                       />
                     </div>
-                    <div>
+                    <Allow any="products.cost_price"><div>
                       <Label>Cost Price</Label>
                       <Input
                         type="number"
                         value={editingEntry.cost_price}
                         onChange={(e) => setEditingEntry({ ...editingEntry, cost_price: parseFloat(e.target.value) || 0 })}
                       />
-                    </div>
+                    </div></Allow>
                     <div>
                       <Label>Batch No</Label>
                       <Input
@@ -2231,14 +2232,14 @@ export default function InventoryPage() {
             </>
           ) : (
             <>
-              <StatWidget
+              <Allow any="products.cost_price"><StatWidget
                 title="Total Stock Value"
                 value={formatCurrency(inventoryStats?.total_value ?? 0)}
                 icon={IndianRupee}
                 color="success"
                 highlight
                 description={`Across ${inventoryStats?.outlet_count ?? 0} outlet${inventoryStats?.outlet_count === 1 ? '' : 's'}`}
-              />
+              /></Allow>
               <StatWidget
                 title="Units in Stock"
                 value={(inventoryStats?.total_qty ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
@@ -2310,8 +2311,8 @@ export default function InventoryPage() {
                     <TableHead>Product</TableHead>
                     <TableHead>SKU</TableHead>
                     <TableHead>Stock Qty</TableHead>
-                    <TableHead>Cost Price</TableHead>
-                    <TableHead>Value</TableHead>
+                    <Allow any="products.cost_price"><TableHead>Cost Price</TableHead></Allow>
+                    <Allow any="products.cost_price"><TableHead>Value</TableHead></Allow>
                     <TableHead>Outlet</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -2334,8 +2335,8 @@ export default function InventoryPage() {
                         <TableCell className="font-medium">{item.product_name}</TableCell>
                         <TableCell>{item.sku}</TableCell>
                         <TableCell>{item.stock_qty}</TableCell>
-                        <TableCell>₹{item.cost_price.toFixed(2)}</TableCell>
-                        <TableCell>₹{item.value.toFixed(2)}</TableCell>
+                        <Allow any="products.cost_price"><TableCell>₹{item.cost_price.toFixed(2)}</TableCell></Allow>
+                        <Allow any="products.cost_price"><TableCell>₹{item.value.toFixed(2)}</TableCell></Allow>
                         <TableCell>{item.outlet_name || item.outlet_id}</TableCell>
                       </TableRow>
                     ))
@@ -2432,7 +2433,7 @@ export default function InventoryPage() {
                     <TableHead>Type</TableHead>
                     <TableHead>Approval</TableHead>
                     <TableHead>Quantity</TableHead>
-                    <TableHead>Cost Price</TableHead>
+                    <Allow any="products.cost_price"><TableHead>Cost Price</TableHead></Allow>
                     <TableHead>Batch No</TableHead>
                     <TableHead>Item code</TableHead>
                     <TableHead>Outlet</TableHead>
@@ -2477,7 +2478,7 @@ export default function InventoryPage() {
                         <TableCell className={entry.quantity < 0 ? 'text-red-600' : 'text-green-600'}>
                           {entry.quantity}
                         </TableCell>
-                        <TableCell>₹{entry.cost_price.toFixed(2)}</TableCell>
+                        <Allow any="products.cost_price"><TableCell>₹{entry.cost_price.toFixed(2)}</TableCell></Allow>
                         <TableCell>{entry.batch_no || '-'}</TableCell>
                         <TableCell>{entry.item_code || '-'}</TableCell>
                         <TableCell>{entry.outlet_name || entry.outlet_id}</TableCell>
@@ -2628,7 +2629,7 @@ export default function InventoryPage() {
                     <TableHead>Quantity</TableHead>
                     <TableHead>Reserved</TableHead>
                     <TableHead>Available</TableHead>
-                    <TableHead>Avg Cost</TableHead>
+                    <Allow any="products.cost_price"><TableHead>Avg Cost</TableHead></Allow>
                     <TableHead>Outlet</TableHead>
                     <TableHead>Last Updated</TableHead>
                   </TableRow>
@@ -2661,7 +2662,7 @@ export default function InventoryPage() {
                         <TableCell>{stock.quantity}</TableCell>
                         <TableCell>{stock.reserved_qty}</TableCell>
                         <TableCell className="font-medium text-green-600">{stock.available_qty}</TableCell>
-                        <TableCell>₹{stock.average_cost.toFixed(2)}</TableCell>
+                        <Allow any="products.cost_price"><TableCell>₹{stock.average_cost.toFixed(2)}</TableCell></Allow>
                         <TableCell>{stock.outlet_name || stock.outlet_id}</TableCell>
                         <TableCell>{new Date(stock.last_updated).toLocaleDateString()}</TableCell>
                       </TableRow>
