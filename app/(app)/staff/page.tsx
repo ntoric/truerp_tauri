@@ -1,6 +1,7 @@
 'use client'
 
 import Allow from '@/components/Allow'
+import StaffLoginDialog from '@/components/StaffLoginDialog'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -22,7 +23,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, Pencil, Trash2, Search, MoreVertical, Power, Download, Wallet, Sparkles, Users } from 'lucide-react'
+import { can } from '@/lib/permissions'
+import { KeyRound, Plus, Pencil, Trash2, Search, MoreVertical, Power, Download, Wallet, Sparkles, Users } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { usePagination } from '@/hooks/usePagination'
 import PaginationControls from '@/components/ui/pagination-controls'
@@ -76,6 +78,7 @@ export default function StaffPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null)
   const [advanceStaff, setAdvanceStaff] = useState<Staff | null>(null)
+  const [loginStaff, setLoginStaff] = useState<Staff | null>(null)
   const [advanceDate, setAdvanceDate] = useState(new Date().toISOString().split('T')[0])
   const [advanceAmount, setAdvanceAmount] = useState('')
   const [advanceSaving, setAdvanceSaving] = useState(false)
@@ -185,18 +188,18 @@ export default function StaffPage() {
       name: s.name,
       phone: s.phone,
       email: s.email,
-      address: '',
+      address: s.address || '',
       designation: s.designation,
       department: s.department,
       joining_date: s.joining_date?.split('T')[0] || '',
       salary: s.salary,
       salary_type: s.salary_type,
-      bank_name: '',
-      account_number: '',
-      ifsc_code: '',
-      aadhar_number: '',
-      pan_number: '',
-      notes: ''
+      bank_name: s.bank_name || '',
+      account_number: s.account_number || '',
+      ifsc_code: s.ifsc_code || '',
+      aadhar_number: s.aadhar_number || '',
+      pan_number: s.pan_number || '',
+      notes: s.notes || ''
     })
     setIsDialogOpen(true)
   }
@@ -678,6 +681,12 @@ export default function StaffPage() {
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit
                           </DropdownMenuItem></Allow>
+                          {can(user, 'staff.update') && can(user, 'staff.salary') && (
+                            <DropdownMenuItem onClick={() => setLoginStaff(s)}>
+                              <KeyRound className="mr-2 h-4 w-4" />
+                              Login account
+                            </DropdownMenuItem>
+                          )}
                           <Allow any="payroll.advances"><DropdownMenuItem onClick={() => openAdvanceDialog(s)}>
                             <Wallet className="mr-2 h-4 w-4" />
                             Pay Advance Salary
@@ -757,6 +766,8 @@ export default function StaffPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <StaffLoginDialog staff={loginStaff} onClose={() => setLoginStaff(null)} />
 
         <Dialog open={advanceStaff !== null} onOpenChange={(open) => { if (!open) setAdvanceStaff(null) }}>
           <DialogContent className="max-w-md">

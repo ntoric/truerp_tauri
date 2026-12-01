@@ -223,6 +223,7 @@ export const navItems: NavItem[] = [
       { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
       { name: 'Attendance Reminder', href: '/attendance-reminder', icon: BellRinging },
       { name: 'Payroll', href: '/payroll', icon: Money },
+      { name: 'Advance Requests', href: '/advance-requests', icon: HandCoins },
     ],
   },
   {
@@ -256,6 +257,7 @@ export const navItems: NavItem[] = [
       { name: 'Audit Trails', href: '/audit', icon: Scroll },
     ],
   },
+  { name: 'My Work', href: '/my-work', icon: CalendarCheck, accent: '#db2777' },
   { name: 'Notifications', href: '/notifications', icon: Bell, accent: '#d97706' },
   { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490' },
   { name: 'Shop App', href: '/shop-app', icon: DeviceMobile, accent: '#be123c', superAdminOnly: true },
