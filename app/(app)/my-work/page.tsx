@@ -31,7 +31,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
 import { ADVANCE_TEXT_MAX, advancePayoutText, type AdvanceRequest } from '@/lib/advanceRequests'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -621,7 +620,7 @@ function ListCard({ title, head, rows, empty }: { title: string; head: string[];
       <CardHeader className="pb-2"><CardTitle className="text-base">{title}</CardTitle></CardHeader>
       <CardContent className="p-0">
         {rows.length === 0 ? (
-          <p className="px-6 pb-6 text-sm text-gray-500">{empty}</p>
+          <p className="px-4 pb-4 text-sm text-gray-500">{empty}</p>
         ) : (
           <Table>
             <TableHeader><TableRow>{head.map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
@@ -751,23 +750,47 @@ function AdvanceRequestsSection({ canRequest, canWithdraw }: { canRequest: boole
           <>
             {canRequest && !waiting && (
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-base">Request a salary advance</CardTitle></CardHeader>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-base">Request a salary advance</CardTitle>
+                  <p className="text-sm text-gray-500">If approved, it is deducted from your next payroll.</p>
+                </CardHeader>
                 <CardContent>
-                  <form className="grid gap-4 sm:grid-cols-[12rem_1fr]" onSubmit={(e) => { e.preventDefault(); request() }}>
+                  <form
+                    noValidate
+                    className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[11rem_minmax(0,1fr)_auto] lg:items-end"
+                    onSubmit={(e) => { e.preventDefault(); request() }}
+                  >
                     <div className="space-y-2">
                       <Label htmlFor="advance-amount">Amount *</Label>
-                      <Input id="advance-amount" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                      <div className="relative">
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-sm text-gray-500">₹</span>
+                        <Input
+                          id="advance-amount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          className="pl-8 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                        />
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="advance-reason">Reason *</Label>
-                      <Textarea id="advance-reason" rows={2} maxLength={ADVANCE_TEXT_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+                      <Input
+                        id="advance-reason"
+                        maxLength={ADVANCE_TEXT_MAX}
+                        placeholder="What you need the advance for"
+                        autoComplete="off"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      />
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                      <Button type="submit" disabled={saving}>
-                        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HandCoins className="mr-2 h-4 w-4" />} Send request
-                      </Button>
-                      <p className="text-xs text-gray-500">If approved, it is deducted from your next payroll.</p>
-                    </div>
+                    <Button type="submit" disabled={saving} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-start lg:col-span-1">
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <HandCoins className="h-4 w-4" />} Send request
+                    </Button>
                   </form>
                 </CardContent>
               </Card>

@@ -67,6 +67,7 @@ export const TOGGLEABLE_PAGES: ToggleablePage[] = [
   { key: '/b2b-orders', label: 'B2B Orders', group: 'B2B Shop' },
   { key: '/settings/reminders', label: 'Settings > Reminders', group: 'Settings' },
   { key: '/settings/ca-share', label: 'Settings > CA Share', group: 'Settings' },
+  { key: '/settings/chat-access', label: 'Chat Access', group: 'Settings' },
 ]
 
 export type PageFeaturesMap = Record<string, boolean>
