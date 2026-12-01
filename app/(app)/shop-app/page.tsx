@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Loader2, Save, Smartphone } from 'lucide-react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import BrandLoader from '@/components/BrandLoader'
+import ShopAppVersionsCard from '@/components/ShopAppVersionsCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -341,6 +342,8 @@ export default function ShopAppAdminPage() {
           )}
         </CardContent>
       </Card>
+
+      <ShopAppVersionsCard />
     </DashboardLayout>
   )
 }

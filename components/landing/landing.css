@@ -244,6 +244,7 @@
 .lp-mobile__stores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .lp-mobile-section { margin-bottom: 72px; }
 .lp-mobile__store { display: inline-flex; align-items: center; gap: 10px; min-width: 168px; padding: 9px 18px 9px 14px; border-radius: var(--lp-radius-sm); background: #0d0b0c; border: 1px solid #3a3335; color: #ffffff; cursor: default; }
+a.lp-mobile__store:hover { border-color: #ffffff; }
 .lp-mobile__store svg { width: 26px; height: 26px; flex: none; }
 .lp-mobile__store > span { display: flex; flex-direction: column; line-height: 1.15; }
 .lp-mobile__store small { font-size: 10px; letter-spacing: .02em; color: rgba(255, 255, 255, .75); }
@@ -334,6 +335,22 @@
 .lp-footer__by { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; opacity: .85; }
 .lp-footer__by img { height: 22px; width: auto; }
 .lp-footer__bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .15); font-size: 13px; opacity: .85; }
+
+/* ── Downloads page ─────────────────────────────────────── */
+.lp-dl-hero { padding-block: 64px 48px; }
+.lp-dl-hero .lp-lead { white-space: pre-line; }
+.lp-dl-hero + .lp-container { position: relative; } /* above the hero glow */
+.lp-dl-app + .lp-dl-app { margin-top: 56px; }
+.lp-dl-app > .lp-grid { margin-top: 24px; align-items: start; }
+.lp-dl-card.is-yours { box-shadow: 0 0 0 2px var(--lp-primary), var(--lp-shadow-md); }
+.lp-dl-card__head { display: flex; align-items: center; gap: 14px; }
+.lp-dl-card__head .lp-badge { height: 24px; padding: 0 10px; font-size: 12px; margin-left: auto; }
+.lp-dl-build { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--lp-line); overflow-wrap: anywhere; }
+.lp-dl-build .lp-btn { margin-top: 12px; }
+.lp-dl-build details { margin-top: 12px; }
+.lp-dl-build summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--lp-heading); }
+.lp-dl-build details p { margin-top: 6px; white-space: pre-line; }
+.lp-dl-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px; text-align: center; white-space: pre-line; }
 
 /* ── Responsive (kit breakpoints) ───────────────────────── */
 @media (max-width: 1100px) {
