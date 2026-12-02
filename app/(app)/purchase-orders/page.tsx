@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -87,9 +88,9 @@ export default function PurchaseOrdersPage() {
       <div className="space-y-3">
         <div className="app-page-subheader">
           <h1 className="app-page-title">Purchase Orders</h1>
-          <Button onClick={() => router.push('/purchase-orders/create')}>
+          <Allow any="purchases.create"><Button onClick={() => router.push('/purchase-orders/create')}>
             <Plus className="mr-2 h-4 w-4" /> New Purchase Order
-          </Button>
+          </Button></Allow>
         </div>
 
         <Card>
@@ -122,12 +123,12 @@ export default function PurchaseOrdersPage() {
                         </Button>
                         {order.status === 'draft' && (
                           <>
-                            <Button variant="ghost" size="sm" onClick={() => router.push(`/purchase-orders/${order.id}/edit`)}>
+                            <Allow any="purchases.update"><Button variant="ghost" size="sm" onClick={() => router.push(`/purchase-orders/${order.id}/edit`)}>
                               <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDelete(order.id)}>
+                            </Button></Allow>
+                            <Allow any="purchases.delete"><Button variant="ghost" size="sm" onClick={() => handleDelete(order.id)}>
                               <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
+                            </Button></Allow>
                           </>
                         )}
                       </div>

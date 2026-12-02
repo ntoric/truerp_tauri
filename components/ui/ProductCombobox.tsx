@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import * as React from 'react'
 import { Search, X, Plus } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -236,7 +237,11 @@ export const ProductCombobox = React.forwardRef<HTMLInputElement, ProductCombobo
                     )}
                   </div>
                   <div className="shrink-0 text-right text-xs text-muted-foreground">
-                    <div>{formatCurrency(priceField === 'sale_price' ? product.sale_price : product.purchase_price)}</div>
+                    {priceField === 'sale_price' ? (
+                      <div>{formatCurrency(product.sale_price)}</div>
+                    ) : (
+                      <Allow any="products.cost_price"><div>{formatCurrency(product.purchase_price)}</div></Allow>
+                    )}
                     <div>{product.stock_qty} {product.unit}</div>
                   </div>
                 </button>

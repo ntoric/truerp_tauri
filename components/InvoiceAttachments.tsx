@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
@@ -123,9 +124,9 @@ export default function InvoiceAttachments({ invoiceId }: InvoiceAttachmentsProp
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => onDelete(f.id)}>
+                <Allow any="invoices.update"><Button type="button" variant="ghost" size="sm" onClick={() => onDelete(f.id)}>
                   <Trash2 className="h-4 w-4 text-red-600" />
-                </Button>
+                </Button></Allow>
               </div>
             </li>
           ))}

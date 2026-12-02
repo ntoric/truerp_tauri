@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -83,7 +85,7 @@ export default function PaymentsPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'payments.delete')
   const { isDiscountEnabled } = useDiscount()
   const { accounts: bankAccounts, loading: bankAccountsLoading } = useBankAccounts()
   const { getDepositHint } = usePaymentMethodMappings()
@@ -456,12 +458,12 @@ export default function PaymentsPage() {
         <div className="app-page-subheader">
           <h1 className="app-page-title">Payments In</h1>
           <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
-            <DialogTrigger asChild>
+            <Allow any="payments.create"><DialogTrigger asChild>
               <Button className="flex items-center gap-2">
                 <Plus className="h-4 w-4" />
                 Create Payment In
               </Button>
-            </DialogTrigger>
+            </DialogTrigger></Allow>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Create Payment In</DialogTitle>
@@ -729,13 +731,13 @@ export default function PaymentsPage() {
                   <div className="mb-3 flex items-center gap-2 rounded-md border bg-gray-50 px-3 py-2">
                     <span className="text-sm text-gray-600">{selectedPayments.size} selected</span>
                     <div className="ml-auto flex gap-2">
-                      <Button variant="outline" size="sm" onClick={handleBulkCancelPayments}>
+                      <Allow any={['payments.update', 'payments.delete']}><Button variant="outline" size="sm" onClick={handleBulkCancelPayments}>
                         Cancel
-                      </Button>
+                      </Button></Allow>
                       {canDelete && (
-                        <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeletePayments}>
+                        <Allow any="payments.delete"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeletePayments}>
                           <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                        </Button>
+                        </Button></Allow>
                       )}
                     </div>
                   </div>
@@ -807,19 +809,19 @@ export default function PaymentsPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {p.status !== 'cancelled' && (
-                                <DropdownMenuItem onClick={() => handleCancelPayment(p.id)}>
+                                <Allow any={['payments.update', 'payments.delete']}><DropdownMenuItem onClick={() => handleCancelPayment(p.id)}>
                                   <X className="mr-2 h-4 w-4" />
                                   Cancel
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               {canDelete && (
-                                <DropdownMenuItem
+                                <Allow any="payments.delete"><DropdownMenuItem
                                   onClick={() => handleDeletePayment(p.id)}
                                   className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
                                   Delete
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>

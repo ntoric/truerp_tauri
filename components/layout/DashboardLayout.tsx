@@ -7,6 +7,7 @@ import Header from './Header'
 import BottomMenubar, { shouldReserveBottomMenubarSpace } from './BottomMenubar'
 import NavigationProgress from './NavigationProgress'
 import ComingSoonPage from '@/components/ComingSoonPage'
+import PagePermissionGate from './PagePermissionGate'
 import AnnouncementToaster from '@/components/AnnouncementToaster'
 import AttendanceReminderDialog from '@/components/AttendanceReminderDialog'
 import { useAuth } from '@/hooks/useAuth'
@@ -143,7 +144,7 @@ export default function DashboardLayout({
       description="This page has been temporarily disabled. Please contact your Super Admin if you need access."
     />
   ) : (
-    children
+    <PagePermissionGate>{children}</PagePermissionGate>
   )
 
   if (hideNavigation || isShellLessPath(pathname)) {

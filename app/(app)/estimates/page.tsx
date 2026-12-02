@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -154,9 +155,9 @@ export default function EstimatesPage() {
             <Button variant="outline" onClick={handleExport}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
-            <Link href="/estimates/create">
+            <Allow any="estimates.create"><Link href="/estimates/create">
               <Button><Plus className="mr-2 h-4 w-4" /> New Estimate</Button>
-            </Link>
+            </Link></Allow>
           </PageHeaderActions>
         </div>
 
@@ -253,30 +254,30 @@ export default function EstimatesPage() {
                                 </Link>
                               </DropdownMenuItem>
                               {est.status !== 'converted' && (
-                                <DropdownMenuItem onClick={() => openConvert(est)}>
+                                <Allow any="estimates.convert"><DropdownMenuItem onClick={() => openConvert(est)}>
                                   <ArrowRightCircle className="mr-2 h-4 w-4" />
                                   Convert to Sale
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               {est.status !== 'converted' && (
-                                <DropdownMenuItem asChild>
+                                <Allow any="estimates.update"><DropdownMenuItem asChild>
                                   <Link href={`/estimates/create?id=${est.id}`} className="flex items-center">
                                     <Edit className="mr-2 h-4 w-4" />
                                     Edit
                                   </Link>
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               <DropdownMenuItem onClick={() => void handlePrint(est)} disabled={printingId === est.id}>
                                 <Printer className="mr-2 h-4 w-4" />
                                 Print
                               </DropdownMenuItem>
-                              <DropdownMenuItem
+                              <Allow any="estimates.delete"><DropdownMenuItem
                                 onClick={() => handleDelete(est.id)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>

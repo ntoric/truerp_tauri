@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -63,7 +65,7 @@ export default function AuditDashboard() {
 
   useEffect(() => {
     if (authLoading) return
-    if (!user || !isSuperAdmin(user.role)) {
+    if (!user || !can(user, 'audit.read')) {
       setLoading(false)
       return
     }
@@ -234,7 +236,7 @@ export default function AuditDashboard() {
     )
   }
 
-  if (!user || !isSuperAdmin(user.role)) {
+  if (!user || !can(user, 'audit.read')) {
     return (
       <DashboardLayout>
         <Card className="max-w-lg">
@@ -265,18 +267,18 @@ export default function AuditDashboard() {
               <Download className="mr-2 h-4 w-4" />
               Export
             </Button>
-            <Button onClick={archiveLogs} variant="outline" size="sm">
+            <Allow any="roles.manage"><Button onClick={archiveLogs} variant="outline" size="sm">
               <Archive className="mr-2 h-4 w-4" />
               Archive
-            </Button>
-            <Button onClick={updateRetention} variant="outline" size="sm">
+            </Button></Allow>
+            <Allow any="roles.manage"><Button onClick={updateRetention} variant="outline" size="sm">
               <Settings className="mr-2 h-4 w-4" />
               Retention ({retentionDays}d)
-            </Button>
-            <Button onClick={deleteLogs} variant="destructive" size="sm">
+            </Button></Allow>
+            <Allow any="roles.manage"><Button onClick={deleteLogs} variant="destructive" size="sm">
               <Trash2 className="mr-2 h-4 w-4" />
               Delete
-            </Button>
+            </Button></Allow>
           </PageHeaderActions>
         </div>
 

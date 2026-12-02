@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch } from '@/hooks/useAuth'
@@ -260,7 +261,7 @@ export default function CreatePartyPage() {
               <CardTitle>Financial Information</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
+              <Allow any="parties.balances"><div className="space-y-2">
                 <Label htmlFor="opening_balance">Opening Balance</Label>
                 <Input
                   id="opening_balance"
@@ -270,7 +271,7 @@ export default function CreatePartyPage() {
                   className={cn(fieldErrors.opening_balance && 'border-red-500')}
                 />
                 <FieldError message={fieldErrors.opening_balance} />
-              </div>
+              </div></Allow>
               <div className="space-y-2">
                 <Label htmlFor="credit_limit">Credit Limit</Label>
                 <Input

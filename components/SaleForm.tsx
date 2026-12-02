@@ -1,8 +1,10 @@
 'use client'
 
+import Allow from '@/components/Allow'
+import { can } from '@/lib/permissions'
 import { useEffect, useState, useRef, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { apiFetch } from '@/hooks/useAuth'
+import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageSkeleton, { FormPageSkeleton } from '@/components/layout/PageSkeleton'
 import PageHeader from '@/components/layout/PageHeader'
@@ -273,6 +275,11 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const prevLoyaltyDiscountRef = useRef(0)
   const [isDrawing, setIsDrawing] = useState(false)
+  const { user: currentUser } = useAuth()
+  const canSeeCost = can(currentUser, 'products.cost_price')
+  const canChangePrice = can(currentUser, 'invoices.change_price')
+  // Estimates keep free pricing; on invoices the API checks the same rule.
+  const priceLocked = (item: { product_id: string }) => !canChangePrice && !isEstimateOnly && !!item.product_id
   const [focusTarget, setFocusTarget] = useState<{ lineIndex: number; field: 'description' | 'quantity' | 'unit_price' } | null>(null)
   const lineInputRefs = useRef<Record<string, HTMLInputElement>>({})
 
@@ -1172,7 +1179,8 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       discount_percent: isDiscountEnabled ? Number(parseItemNumber(item.discount)) : 0,
       unit_cost: Number(products.find((p) => p.id === item.product_id)?.purchase_price ?? 0),
     })),
-    parseMoney(effectiveInvoiceDiscount) + loyaltyDiscount
+    parseMoney(effectiveInvoiceDiscount) + loyaltyDiscount,
+    canSeeCost
   )
 
   let totalBeforeRound = preLoyaltyTotal - loyaltyDiscount
@@ -2097,6 +2105,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               step="0.01"
                               inputMode="decimal"
                               value={item.unit_price}
+                              readOnly={priceLocked(item)}
                               onChange={(e) => updateItem(index, 'unit_price', limitDecimalInput(e.target.value, 2))}
                               onBlur={() => updateItem(index, 'unit_price', parseMoney(item.unit_price))}
                               className="h-8 w-full min-w-0 text-right"
@@ -2247,6 +2256,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               step="0.01"
                               inputMode="decimal"
                               value={item.unit_price}
+                              readOnly={priceLocked(item)}
                               onChange={(e) => updateItem(index, 'unit_price', limitDecimalInput(e.target.value, 2))}
                               onBlur={() => updateItem(index, 'unit_price', parseMoney(item.unit_price))}
                               className="h-8 w-full text-right"
@@ -2765,8 +2775,8 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                     <option value="stock:asc">Stock (low–high)</option>
                     <option value="sale_price:asc">Sale price (low–high)</option>
                     <option value="sale_price:desc">Sale price (high–low)</option>
-                    <option value="purchase_price:asc">Purchase price (low–high)</option>
-                    <option value="purchase_price:desc">Purchase price (high–low)</option>
+                    <Allow any="products.cost_price"><option value="purchase_price:asc">Purchase price (low–high)</option></Allow>
+                    <Allow any="products.cost_price"><option value="purchase_price:desc">Purchase price (high–low)</option></Allow>
                   </select>
                 </div>
               </CardHeader>
@@ -2788,7 +2798,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                         <th className="pb-2 font-medium text-right">Stock</th>
                         <th className="pb-2 pl-4 font-medium">Batch</th>
                         <th className="pb-2 font-medium text-right">Sale Price</th>
-                        <th className="pb-2 font-medium text-right">Purchase Price</th>
+                        <Allow any="products.cost_price"><th className="pb-2 font-medium text-right">Purchase Price</th></Allow>
                         <th className="pb-2 font-medium text-right">Qty</th>
                         <th className="pb-2 font-medium">Action</th>
                       </tr>
@@ -2832,7 +2842,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                             })()}
                           </td>
                           <td className="py-2 text-right">{formatCurrency(product.sale_price)}</td>
-                          <td className="py-2 text-right text-gray-500">{formatCurrency(product.purchase_price)}</td>
+                          <Allow any="products.cost_price"><td className="py-2 text-right text-gray-500">{formatCurrency(product.purchase_price)}</td></Allow>
                           <td className="py-2 text-right">
                             <Input
                               type="number"
@@ -2858,7 +2868,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                       ))}
                       {modalLoading && (
                         <tr>
-                          <td colSpan={10} className="py-8 text-center text-gray-500">
+                          <td colSpan={canSeeCost ? 10 : 9} className="py-8 text-center text-gray-500">
                             <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
                             Loading items…
                           </td>
@@ -2866,7 +2876,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                       )}
                       {!modalLoading && filteredProducts.length === 0 && (
                         <tr>
-                          <td colSpan={10} className="py-8 text-center">
+                          <td colSpan={canSeeCost ? 10 : 9} className="py-8 text-center">
                             {productSearch.trim() ? (
                               <button
                                 type="button"
@@ -3142,7 +3152,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-                    <div>
+                    <Allow any="parties.balances"><div>
                       <Label htmlFor="new_party_opening_balance">Opening Balance</Label>
                       <Input 
                         id="new_party_opening_balance" 
@@ -3150,7 +3160,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                         value={partyFormData.opening_balance} 
                         onChange={e => setPartyFormData({ ...partyFormData, opening_balance: parseFloat(e.target.value) || 0 })} 
                       />
-                    </div>
+                    </div></Allow>
                     <div>
                       <Label htmlFor="new_party_credit_limit">Credit Limit</Label>
                       <Input 

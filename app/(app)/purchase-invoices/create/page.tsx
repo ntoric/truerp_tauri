@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, useRef, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -2793,7 +2794,7 @@ export default function CreatePurchaseInvoicePage() {
                         <th className="min-w-[5rem] whitespace-nowrap pb-2 px-1 font-medium">PLU</th>
                         <th className="min-w-[5rem] whitespace-nowrap pb-2 px-1 font-medium text-right">Stock</th>
                         <th className="min-w-[7rem] whitespace-nowrap pb-2 px-1 font-medium text-right">Sale Price</th>
-                        <th className="min-w-[7rem] whitespace-nowrap pb-2 px-1 font-medium text-right">Purchase Price</th>
+                        <Allow any="products.cost_price"><th className="min-w-[7rem] whitespace-nowrap pb-2 px-1 font-medium text-right">Purchase Price</th></Allow>
                         <th className="min-w-[5rem] whitespace-nowrap pb-2 px-1 font-medium text-right">Qty</th>
                         <th className="min-w-[5rem] whitespace-nowrap pb-2 pl-1 font-medium">Action</th>
                       </tr>
@@ -2813,7 +2814,7 @@ export default function CreatePurchaseInvoicePage() {
                           <td className="px-1 py-2 text-gray-600">{product.plu || '-'}</td>
                           <td className="whitespace-nowrap px-1 py-2 text-right">{product.stock_qty} {product.unit}</td>
                           <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums">{formatCurrency(product.sale_price)}</td>
-                          <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums text-gray-500">{formatCurrency(product.purchase_price)}</td>
+                          <Allow any="products.cost_price"><td className="whitespace-nowrap px-1 py-2 text-right tabular-nums text-gray-500">{formatCurrency(product.purchase_price)}</td></Allow>
                           <td className="px-1 py-2 text-right">
                             <Input
                               type="number"
@@ -3050,10 +3051,10 @@ export default function CreatePurchaseInvoicePage() {
                           SKU: {product.sku} | Item code: {product.item_code} | Stock: {product.stock_qty} {product.unit}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <Allow any="products.cost_price"><div className="text-right">
                         <div className="font-medium">{formatCurrency(product.purchase_price)}</div>
                         <div className="text-sm text-gray-600">Purchase Price</div>
-                      </div>
+                      </div></Allow>
                     </div>
                   ))}
                 </div>
@@ -3164,7 +3165,7 @@ export default function CreatePurchaseInvoicePage() {
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="outline" onClick={() => setShowAddVendor(false)}>Cancel</Button>
-                  <Button type="button" onClick={handleAddVendor}>Create Vendor</Button>
+                  <Allow any="parties.create"><Button type="button" onClick={handleAddVendor}>Create Vendor</Button></Allow>
                 </div>
               </CardContent>
             </Card>

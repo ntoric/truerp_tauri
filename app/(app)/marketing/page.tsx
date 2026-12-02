@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -185,11 +186,11 @@ function MarketingHub() {
             {showStats ? <EyeOff className="mr-1.5 h-4 w-4" /> : <Eye className="mr-1.5 h-4 w-4" />}
             {showStats ? 'Hide stats' : 'Show stats'}
           </Button>
-          <Button asChild>
+          <Allow any="marketing.send"><Button asChild>
             <Link href="/marketing/editor">
               <Plus className="mr-1.5 h-4 w-4" /> New campaign
             </Link>
-          </Button>
+          </Button></Allow>
         </div>
       </div>
 
@@ -233,11 +234,11 @@ function MarketingHub() {
               hint="Create a festival sale, coupon offer or announcement and send it to your customers on every channel you have connected."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button asChild>
+                  <Allow any="marketing.send"><Button asChild>
                     <Link href="/marketing/editor">
                       <Plus className="mr-1.5 h-4 w-4" /> New campaign
                     </Link>
-                  </Button>
+                  </Button></Allow>
                   {calendarEnabled && (
                     <Button variant="outline" onClick={() => setTab('calendar')}>
                       <CalendarDays className="mr-1.5 h-4 w-4" /> Plan from the festival calendar
@@ -342,9 +343,9 @@ function MarketingHub() {
 
                         <div className="flex items-center gap-2">
                           {editable && (
-                            <Button size="sm" onClick={() => sendNow(c)} disabled={busy}>
+                            <Allow any="marketing.send"><Button size="sm" onClick={() => sendNow(c)} disabled={busy}>
                               {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Send className="mr-1.5 h-4 w-4" />} Send now
-                            </Button>
+                            </Button></Allow>
                           )}
                           {c.status === 'sending' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                           <DropdownMenu>
@@ -358,24 +359,24 @@ function MarketingHub() {
                                 <Eye className="mr-2 h-4 w-4" /> Delivery report
                               </DropdownMenuItem>
                               {editable && (
-                                <DropdownMenuItem onClick={() => router.push(`/marketing/editor?id=${c.id}`)}>
+                                <Allow any="marketing.send"><DropdownMenuItem onClick={() => router.push(`/marketing/editor?id=${c.id}`)}>
                                   <Pencil className="mr-2 h-4 w-4" /> Edit
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
                               {c.status === 'scheduled' && (
-                                <DropdownMenuItem onClick={() => run(c.id, () => marketingApi.cancelSchedule(c.id), 'Schedule cancelled; campaign is a draft again')}>
+                                <Allow any="marketing.send"><DropdownMenuItem onClick={() => run(c.id, () => marketingApi.cancelSchedule(c.id), 'Schedule cancelled; campaign is a draft again')}>
                                   <XCircle className="mr-2 h-4 w-4" /> Cancel schedule
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
-                              <DropdownMenuItem onClick={() => duplicate(c)}>
+                              <Allow any="marketing.send"><DropdownMenuItem onClick={() => duplicate(c)}>
                                 <Copy className="mr-2 h-4 w-4" /> Duplicate
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                               {c.status !== 'sending' && (
                                 <>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-destructive" onClick={() => remove(c)}>
+                                  <Allow any="marketing.send"><DropdownMenuItem className="text-destructive" onClick={() => remove(c)}>
                                     <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                  </DropdownMenuItem>
+                                  </DropdownMenuItem></Allow>
                                 </>
                               )}
                             </DropdownMenuContent>

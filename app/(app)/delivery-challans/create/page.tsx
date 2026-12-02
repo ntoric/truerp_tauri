@@ -192,7 +192,7 @@ export default function CreateDeliveryChallanPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl space-y-4 pb-2">
+      <div className="w-full space-y-4 pb-2">
         <PageHeader
           title={editId ? 'Edit Delivery Challan' : 'Create Delivery Challan'}
           backHref="/delivery-challans"

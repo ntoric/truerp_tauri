@@ -1,5 +1,6 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import { useDiscount } from '@/hooks/useDiscount'
@@ -66,7 +67,7 @@ const PAGE_SIZE = 25
 
 export default function DiscountPage() {
   const { user } = useAuth()
-  const canEdit = isSuperAdmin(user?.role)
+  const canEdit = can(user, 'discounts.manage')
   const {
     settings: sharedSettings,
     isDiscountEnabled,

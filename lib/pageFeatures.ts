@@ -39,10 +39,12 @@ export const TOGGLEABLE_PAGES: ToggleablePage[] = [
   { key: '/reports', label: 'Reports & Analytics', group: 'Reports' },
   { key: '/gst', label: 'GST Reports', group: 'GST' },
   { key: '/e-invoicing', label: 'E-Invoicing', group: 'GST' },
+  { key: '/my-work', label: 'My Work', group: 'HR & Payroll' },
   { key: '/staff', label: 'Staff', group: 'HR & Payroll' },
   { key: '/attendance', label: 'Attendance', group: 'HR & Payroll' },
   { key: '/attendance-reminder', label: 'Attendance Reminder', group: 'HR & Payroll' },
   { key: '/payroll', label: 'Payroll', group: 'HR & Payroll' },
+  { key: '/advance-requests', label: 'Advance Requests', group: 'HR & Payroll' },
   { key: '/pos', label: 'POS Terminal', group: 'POS' },
   { key: '/pos/sessions', label: 'POS Session History', group: 'POS' },
   { key: '/marketing', label: 'Campaigns', group: 'Marketing' },
@@ -65,6 +67,7 @@ export const TOGGLEABLE_PAGES: ToggleablePage[] = [
   { key: '/b2b-orders', label: 'B2B Orders', group: 'B2B Shop' },
   { key: '/settings/reminders', label: 'Settings > Reminders', group: 'Settings' },
   { key: '/settings/ca-share', label: 'Settings > CA Share', group: 'Settings' },
+  { key: '/settings/chat-access', label: 'Chat Access', group: 'Settings' },
 ]
 
 export type PageFeaturesMap = Record<string, boolean>

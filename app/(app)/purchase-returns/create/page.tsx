@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch } from '@/hooks/useAuth'
@@ -839,7 +840,7 @@ export default function CreatePurchaseReturnPage() {
                           <div className="text-xs text-gray-500">{product.hsn_code}</div>
                         </td>
                         <td className="py-2 text-gray-600">{product.sku || '-'}</td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(product.purchase_price)}</td>
+                        <Allow any="products.cost_price"><td className="py-2 text-right font-medium">{formatCurrency(product.purchase_price)}</td></Allow>
                         <td className="py-2 text-right">{product.stock_qty}</td>
                         <td className="py-2 text-right">
                           <Button

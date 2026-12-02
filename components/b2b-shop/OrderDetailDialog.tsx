@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -254,7 +255,7 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                   )}
                   {order.buyer_gstin && <p className="text-xs text-slate-500">GSTIN {order.buyer_gstin}</p>}
                   {detail.party && (
-                    <p className="text-xs text-slate-500">
+                    <Allow any="parties.balances"><p className="text-xs text-slate-500">
                       Party balance:{' '}
                       <span className={cn('font-medium', detail.party.balance > 0 ? 'text-amber-700' : 'text-slate-700')}>
                         {formatCurrency(detail.party.balance)}
@@ -263,7 +264,7 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                       <Link href={`/parties/ledger?party_id=${detail.party.id}`} className="text-blue-600 hover:underline">
                         Ledger
                       </Link>
-                    </p>
+                    </p></Allow>
                   )}
                   <BuyerMatchNote order={order} partyName={detail.party?.name} />
                 </div>
@@ -405,15 +406,15 @@ export default function OrderDetailDialog({ orderId, onClose, onChanged }: Order
                 {!detail.invoice && order.status !== 'cancelled' && (
                   <div className="flex flex-wrap gap-2">
                     {!detail.quotation && (
-                      <Button size="sm" variant="outline" onClick={() => createBilling('estimate')} disabled={!!busy || editing}>
+                      <Allow any="b2b_orders.manage"><Button size="sm" variant="outline" onClick={() => createBilling('estimate')} disabled={!!busy || editing}>
                         {busy === 'estimate' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}
                         Create estimate
-                      </Button>
+                      </Button></Allow>
                     )}
-                    <Button size="sm" onClick={() => createBilling('sale')} disabled={!!busy || editing}>
+                    <Allow any="b2b_orders.manage"><Button size="sm" onClick={() => createBilling('sale')} disabled={!!busy || editing}>
                       {busy === 'sale' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <ReceiptText className="mr-1.5 h-4 w-4" />}
                       Create sale
-                    </Button>
+                    </Button></Allow>
                   </div>
                 )}
               </div>

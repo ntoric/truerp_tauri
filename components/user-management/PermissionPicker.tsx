@@ -5,6 +5,7 @@ import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PERMISSION_NOTES } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 
 export interface PermissionOption {
@@ -79,7 +80,7 @@ export default function PermissionPicker({ permissions, selected, onChange }: Pr
         </Button>
       </div>
 
-      <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+      <div className="relative max-h-[28rem] space-y-3 overflow-y-auto pr-1">
         {groups.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">No permissions match your search.</p>
         )}
@@ -106,6 +107,11 @@ export default function PermissionPicker({ permissions, selected, onChange }: Pr
                     />
                     <span>
                       <span className="font-medium">{p.label || p.name}</span>
+                      {PERMISSION_NOTES[p.name] && (
+                        <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">
+                          {PERMISSION_NOTES[p.name]}
+                        </span>
+                      )}
                       <span className="block text-xs text-muted-foreground">{p.description}</span>
                     </span>
                   </label>

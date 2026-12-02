@@ -37,3 +37,15 @@ export function roleLabel(role: string) {
   if (role === 'manager') return 'Manager'
   return role
 }
+
+/** Every role a user holds, e.g. "Manager, Store Keeper". */
+export function userRolesLabel(user: {
+  role: string
+  roles?: string[]
+  custom_roles?: { name: string }[]
+}) {
+  return [
+    ...(user.roles ?? [user.role]).map(roleLabel),
+    ...(user.custom_roles ?? []).map((r) => r.name),
+  ].join(', ')
+}

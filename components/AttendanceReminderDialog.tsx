@@ -1,5 +1,6 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -108,7 +109,7 @@ export default function AttendanceReminderDialog() {
   const checkingRef = useRef(false)
 
   const check = useCallback(async () => {
-    if (!user?.id || open || checkingRef.current) return
+    if (!user?.id || !can(user, 'attendance.mark') || open || checkingRef.current) return
     checkingRef.current = true
     try {
       const s = await fetchAttendanceReminderSettings()

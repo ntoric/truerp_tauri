@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -242,9 +243,9 @@ export default function ExpenseCategoriesPage() {
             <Button variant="outline" onClick={handleExport} disabled={filteredCategories.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
-            <Button onClick={openCreateDialog}>
+            <Allow any="expense_categories.manage"><Button onClick={openCreateDialog}>
               <Plus className="mr-2 h-4 w-4" /> Add Category
-            </Button>
+            </Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -294,18 +295,18 @@ export default function ExpenseCategoriesPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleEdit(cat)}>
+                          <Allow any="expense_categories.manage"><DropdownMenuItem onClick={() => handleEdit(cat)}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleToggleActive(cat)}>
+                          </DropdownMenuItem></Allow>
+                          <Allow any="expense_categories.manage"><DropdownMenuItem onClick={() => handleToggleActive(cat)}>
                             <Power className="mr-2 h-4 w-4" />
                             {cat.is_active ? 'Disable' : 'Enable'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDelete(cat.id)} className="text-red-600">
+                          </DropdownMenuItem></Allow>
+                          <Allow any="expense_categories.manage"><DropdownMenuItem onClick={() => handleDelete(cat.id)} className="text-red-600">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
-                          </DropdownMenuItem>
+                          </DropdownMenuItem></Allow>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

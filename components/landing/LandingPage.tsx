@@ -1,15 +1,18 @@
 import Link from 'next/link'
-import { ArrowRight, BellRing, Check, ChevronDown, Headset, Menu, MonitorSmartphone } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Headset, MonitorSmartphone } from 'lucide-react'
 import './landing.css'
 import { BrowserFrame } from './BrowserFrame'
+import DownloadsLink from './DownloadsLink'
+import { STROKE } from './icons'
+import { MobileAppIntro, MobileAppStores } from './MobileApp'
 import ProductShowcase from './ProductShowcase'
+import { SiteFooter, SiteHeader } from './SiteChrome'
 import {
   FACTS,
   FAQS,
   FEATURES,
   INDUSTRIES,
   MOBILE_APP,
-  NAV,
   PAYMENT_MODES,
   PLANS,
   PLATFORM,
@@ -17,39 +20,6 @@ import {
   SUPPORT_CHANNELS,
   WIDGETS,
 } from './content'
-
-// Gooseroot iconography: line icons, 1.8px stroke.
-const STROKE = 1.8
-
-function Logo() {
-  return (
-    <span className="lp-logo" role="img" aria-label="TruERP">
-      <img src="/logo.svg" alt="" aria-hidden="true" width={36} height={36} />
-      <span aria-hidden="true">
-        Tru<b>ERP</b>
-      </span>
-    </span>
-  )
-}
-
-function GooglePlayLogo() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#4285F4" d="M3 2 13 12 3 22Z" />
-      <path fill="#34A853" d="M3 2 16.5 9.5 13 12Z" />
-      <path fill="#EA4335" d="M3 22 13 12 16.5 14.5Z" />
-      <path fill="#FBBC04" d="M16.5 9.5 21 12 16.5 14.5 13 12Z" />
-    </svg>
-  )
-}
-
-function AppleLogo() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
-    </svg>
-  )
-}
 
 function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
   return (
@@ -64,49 +34,7 @@ function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string;
 export default function LandingPage() {
   return (
     <div className="landing-root">
-      {/* ── Navbar (gr-nav) ── */}
-      <header className="lp-navwrap">
-        <div className="lp-container">
-          <div className="lp-nav">
-            <Link href="/" aria-label="TruERP home">
-              <Logo />
-            </Link>
-            <nav className="lp-nav__links" aria-label="Main">
-              {NAV.map((n) => (
-                <a key={n.href} href={n.href} className="lp-nav__link">
-                  {n.label}
-                </a>
-              ))}
-            </nav>
-            <div className="lp-nav__actions">
-              <Link href="/login" className="lp-btn lp-btn--ghost">
-                Sign in
-              </Link>
-              <a href="#contact" className="lp-btn lp-btn--primary">
-                Contact support
-              </a>
-              <details className="lp-nav__toggle">
-                <summary className="lp-btn lp-btn--secondary lp-btn--sm" aria-label="Open menu">
-                  <Menu strokeWidth={STROKE} />
-                </summary>
-                <div className="lp-nav__menu">
-                  {NAV.map((n) => (
-                    <a key={n.href} href={n.href} className="lp-nav__link">
-                      {n.label}
-                    </a>
-                  ))}
-                  <Link href="/login" className="lp-nav__link">
-                    Sign in
-                  </Link>
-                  <a href="#contact" className="lp-btn lp-btn--primary lp-btn--block" style={{ marginTop: 8 }}>
-                    Contact support
-                  </a>
-                </div>
-              </details>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main>
         {/* ── Hero ── */}
@@ -128,6 +56,9 @@ export default function LandingPage() {
                 <a href="#product" className="lp-btn lp-btn--secondary lp-btn--lg">
                   Take the product tour
                 </a>
+                <DownloadsLink className="lp-btn lp-btn--secondary lp-btn--lg">
+                  Download apps
+                </DownloadsLink>
               </div>
               <ul className="lp-hero__points">
                 {['Guided setup by our team', 'Free data import', 'Support on WhatsApp & phone'].map((t) => (
@@ -317,21 +248,11 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Mobile apps (coming soon) ── */}
+        {/* ── Mobile apps ── */}
         <section id="mobile" className="lp-container lp-mobile-section">
           <div className="lp-shell lp-split lp-mobile">
             <div>
-              <span className="lp-badge lp-badge--red">
-                <BellRing strokeWidth={STROKE} style={{ width: 14, height: 14 }} />
-                Coming soon
-              </span>
-              <h2 className="lp-h1" style={{ marginTop: 16 }}>
-                TruERP on Android &amp; iOS
-              </h2>
-              <p className="lp-lead" style={{ marginTop: 14 }}>
-                Your shop, in your pocket. Native mobile apps are on the way, signed in to the same account as your web and
-                desktop counters.
-              </p>
+              <MobileAppIntro />
               <div className="lp-platform">
                 {MOBILE_APP.features.map(({ icon: Icon, title, body }) => (
                   <div key={title}>
@@ -343,17 +264,7 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-              <div className="lp-mobile__stores">
-                {MOBILE_APP.stores.map(({ id, name }) => (
-                  <span key={id} className="lp-mobile__store" aria-disabled="true">
-                    {id === 'play' ? <GooglePlayLogo /> : <AppleLogo />}
-                    <span>
-                      <small>Coming soon on</small>
-                      <strong>{name}</strong>
-                    </span>
-                  </span>
-                ))}
-              </div>
+              <MobileAppStores />
             </div>
             <div className="lp-phone" aria-hidden="true">
               <div className="lp-phone__screen">
@@ -533,63 +444,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* ── Footer (gr-footer) ── */}
-      <footer className="lp-footer">
-        <div className="lp-container">
-          <div className="lp-footer__grid">
-            <div className="lp-footer__brand">
-              <Logo />
-              <p>GST billing, POS, inventory, HR and accounting software for Indian businesses.</p>
-              <span className="lp-footer__by">
-                A product by <img src="/brand/gooseroot-logo-white.svg" alt="Gooseroot" />
-              </span>
-            </div>
-            <FooterCol
-              title="Product"
-              links={[
-                ['#features', 'Features'],
-                ['#product', 'Product tour'],
-                ['#pricing', 'Pricing'],
-                ['#faq', 'FAQ'],
-              ]}
-            />
-            <FooterCol
-              title="Solutions"
-              links={[
-                ['#industries', 'Retail & grocery'],
-                ['#industries', 'Wholesale & distribution'],
-                ['#industries', 'Pharmacy'],
-                ['#industries', 'Multi-outlet chains'],
-              ]}
-            />
-            <FooterCol
-              title="Account"
-              links={[
-                ['#contact', 'Contact support'],
-                ['/login', 'Sign in'],
-                ['/forgot-password', 'Reset password'],
-              ]}
-            />
-          </div>
-          <div className="lp-footer__bottom">
-            <span>© {new Date().getFullYear()} TruERP by Gooseroot. All rights reserved.</span>
-            <span>Made in India, for Indian businesses</span>
-          </div>
-        </div>
-      </footer>
-    </div>
-  )
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <h4>{title}</h4>
-      <ul>
-        {links.map(([href, label]) => (
-          <li key={label}>{href.startsWith('#') ? <a href={href}>{label}</a> : <Link href={href}>{label}</Link>}</li>
-        ))}
-      </ul>
+      <SiteFooter />
     </div>
   )
 }

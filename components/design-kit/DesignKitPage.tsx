@@ -243,6 +243,9 @@ function BrandSection() {
           <div className="flex items-center justify-center rounded-xl bg-slate-900 p-8">
             <BrandLogo wordmarkClassName="text-white" />
           </div>
+          <div className="flex items-center justify-center rounded-xl bg-[linear-gradient(140deg,#F0140A_0%,#D4031A_45%,#B8002E_100%)] p-8">
+            <BrandLogo reversed wordmarkClassName="text-white [&>span]:text-white" />
+          </div>
           <div className="flex items-center gap-6 rounded-xl border border-border/70 p-6">
             <div className="flex flex-col items-center gap-2">
               <BrandLogo showWordmark={false} />

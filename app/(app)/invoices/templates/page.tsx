@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '@/hooks/useAuth'
@@ -144,9 +145,9 @@ export default function InvoiceTemplatesPage() {
                       </p>
                       {t.description && <p className="text-sm text-muted-foreground">{t.description}</p>}
                     </div>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => remove(t.id)}>
+                    <Allow any="settings.print"><Button type="button" variant="ghost" size="sm" onClick={() => remove(t.id)}>
                       <Trash2 className="h-4 w-4 text-red-600" />
-                    </Button>
+                    </Button></Allow>
                   </li>
                 ))}
               </ul>

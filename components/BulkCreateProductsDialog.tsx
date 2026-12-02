@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
@@ -406,7 +407,7 @@ export default function BulkCreateProductsDialog({
                     <th className="p-2 font-medium min-w-[120px]">Category</th>
                     <th className="p-2 font-medium min-w-[90px]">Unit</th>
                     <th className="p-2 font-medium min-w-[90px]">HSN</th>
-                    <th className="p-2 font-medium min-w-[90px]">Purchase</th>
+                    <Allow any="products.cost_price"><th className="p-2 font-medium min-w-[90px]">Purchase</th></Allow>
                     <th className="p-2 font-medium min-w-[90px]">Sale</th>
                     <th className="p-2 font-medium min-w-[80px]">MRP</th>
                     <th className="p-2 font-medium min-w-[70px]">Tax %</th>
@@ -491,14 +492,14 @@ export default function BulkCreateProductsDialog({
                           className="h-8"
                         />
                       </td>
-                      <td className="p-1.5">
+                      <Allow any="products.cost_price"><td className="p-1.5">
                         <Input
                           type="number"
                           value={row.purchase_price}
                           onChange={(e) => updateRow(row.key, { purchase_price: e.target.value })}
                           className="h-8"
                         />
-                      </td>
+                      </td></Allow>
                       <td className="p-1.5">
                         <Input
                           type="number"

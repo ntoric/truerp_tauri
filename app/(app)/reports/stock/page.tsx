@@ -1,5 +1,8 @@
 'use client'
 
+import { useAuth } from '@/hooks/useAuth'
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -121,6 +124,8 @@ function formatQty(qty: number, unit?: string) {
 }
 
 export default function StockReportPage() {
+  const { user: costViewer } = useAuth()
+  const canSeeCost = can(costViewer, 'products.cost_price')
   const [preset, setPreset] = useState<StockPreset>('this_month')
   const [customStart, setCustomStart] = useState(monthStartISO())
   const [customEnd, setCustomEnd] = useState(todayISO)
@@ -271,7 +276,7 @@ export default function StockReportPage() {
                 </div>
               </div>
               {report && (
-                <DropdownMenu>
+                <Allow any="reports.export"><DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button type="button" size="sm">
                       <Download className="mr-2 h-4 w-4" />
@@ -302,7 +307,7 @@ export default function StockReportPage() {
                       Download PDF
                     </DropdownMenuItem>
                   </DropdownMenuContent>
-                </DropdownMenu>
+                </DropdownMenu></Allow>
               )}
             </div>
           </CardHeader>
@@ -318,7 +323,7 @@ export default function StockReportPage() {
                     tone="brand"
                     icon={Package}
                     label="Opening stock"
-                    value={formatCurrency(report.opening_stock)}
+                    value={canSeeCost ? formatCurrency(report.opening_stock) : formatQty(report.opening_stock_qty)}
                     hint={`${formatQty(report.opening_stock_qty)} units`}
                   />
                   <SummaryStat
@@ -339,14 +344,14 @@ export default function StockReportPage() {
                     tone="brand"
                     icon={Warehouse}
                     label="Closing stock"
-                    value={formatCurrency(report.closing_stock)}
+                    value={canSeeCost ? formatCurrency(report.closing_stock) : formatQty(report.closing_stock_qty)}
                     hint={`${formatQty(report.closing_stock_qty)} units`}
                   />
                   <SummaryStat
-                    tone={(report.stock_change ?? 0) >= 0 ? 'success' : 'danger'}
+                    tone={((canSeeCost ? report.stock_change : report.stock_change_qty) ?? 0) >= 0 ? 'success' : 'danger'}
                     icon={TrendingUp}
                     label="Net change"
-                    value={formatCurrency(report.stock_change)}
+                    value={canSeeCost ? formatCurrency(report.stock_change) : formatQty(report.stock_change_qty)}
                     hint={`${report.stock_change_qty >= 0 ? '+' : ''}${formatQty(report.stock_change_qty)} units`}
                   />
                 </div>
@@ -359,12 +364,12 @@ export default function StockReportPage() {
                           <tr>
                             <th className="px-4 py-3 font-medium">Product</th>
                             <th className="px-4 py-3 font-medium text-right">Opening Qty</th>
-                            <th className="px-4 py-3 font-medium text-right">Opening Value</th>
+                            <Allow any="products.cost_price"><th className="px-4 py-3 font-medium text-right">Opening Value</th></Allow>
                             <th className="px-4 py-3 font-medium text-right">In</th>
                             <th className="px-4 py-3 font-medium text-right">Out</th>
                             <th className="px-4 py-3 font-medium text-right">Closing Qty</th>
-                            <th className="px-4 py-3 font-medium text-right">Closing Value</th>
-                            <th className="px-4 py-3 font-medium text-right">Change</th>
+                            <Allow any="products.cost_price"><th className="px-4 py-3 font-medium text-right">Closing Value</th></Allow>
+                            <Allow any="products.cost_price"><th className="px-4 py-3 font-medium text-right">Change</th></Allow>
                           </tr>
                         </thead>
                         <tbody>
@@ -379,9 +384,9 @@ export default function StockReportPage() {
                               <td className="px-4 py-3 text-right text-gray-900">
                                 {formatQty(line.opening_qty, line.unit)}
                               </td>
-                              <td className="px-4 py-3 text-right text-gray-900">
+                              <Allow any="products.cost_price"><td className="px-4 py-3 text-right text-gray-900">
                                 {formatCurrency(line.opening_value)}
-                              </td>
+                              </td></Allow>
                               <td className="px-4 py-3 text-right text-emerald-700">
                                 {line.in_qty > 0 ? `+${formatQty(line.in_qty)}` : '—'}
                               </td>
@@ -391,17 +396,17 @@ export default function StockReportPage() {
                               <td className="px-4 py-3 text-right font-medium text-gray-900">
                                 {formatQty(line.closing_qty, line.unit)}
                               </td>
-                              <td className="px-4 py-3 text-right font-medium text-gray-900">
+                              <Allow any="products.cost_price"><td className="px-4 py-3 text-right font-medium text-gray-900">
                                 {formatCurrency(line.closing_value)}
-                              </td>
-                              <td
+                              </td></Allow>
+                              <Allow any="products.cost_price"><td
                                 className={cn(
                                   'px-4 py-3 text-right font-semibold',
                                   line.change_value >= 0 ? 'text-emerald-700' : 'text-red-700'
                                 )}
                               >
                                 {formatCurrency(line.change_value)}
-                              </td>
+                              </td></Allow>
                             </tr>
                           ))}
                         </tbody>
@@ -421,13 +426,13 @@ export default function StockReportPage() {
                   </p>
                 )}
 
-                <p className="mt-4 text-xs text-gray-500">
+                <Allow any="products.cost_price"><p className="mt-4 text-xs text-gray-500">
                   Opening stock is valued at the close of the day before the period starts;
                   closing stock at the period end. Quantities and values are replayed from
                   approved stock ledger entries at weighted average cost (purchase, opening
                   and adjustment entries); products without costed inflows fall back to the
                   product purchase price.
-                </p>
+                </p></Allow>
               </>
             ) : (
               <PremiumEmpty

@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -40,7 +42,7 @@ interface DeliveryChallan {
 export default function DeliveryChallansPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'delivery_challans.delete')
   const [challans, setChallans] = useState<DeliveryChallan[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -225,9 +227,9 @@ export default function DeliveryChallansPage() {
             <Button variant="outline" onClick={handleExport}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
-            <Link href="/delivery-challans/create">
+            <Allow any="delivery_challans.create"><Link href="/delivery-challans/create">
               <Button><Plus className="mr-2 h-4 w-4" /> New Delivery Challan</Button>
-            </Link>
+            </Link></Allow>
           </PageHeaderActions>
         </div>
 
@@ -281,13 +283,13 @@ export default function DeliveryChallansPage() {
                       <Button variant="outline" size="sm" onClick={handleBulkExportChallans}>
                         <Download className="mr-1 h-3.5 w-3.5" /> Export
                       </Button>
-                      <Button variant="outline" size="sm" onClick={handleBulkCancelChallans}>
+                      <Allow any={['delivery_challans.update', 'delivery_challans.delete']}><Button variant="outline" size="sm" onClick={handleBulkCancelChallans}>
                         Cancel
-                      </Button>
+                      </Button></Allow>
                       {canDelete && (
-                        <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteChallans}>
+                        <Allow any="delivery_challans.delete"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteChallans}>
                           <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                        </Button>
+                        </Button></Allow>
                       )}
                     </div>
                   </div>
@@ -299,11 +301,11 @@ export default function DeliveryChallansPage() {
                       title="No delivery challans yet"
                       hint="Create your first delivery challan to track goods on their way to customers."
                       action={
-                        <Link href="/delivery-challans/create">
+                        <Allow any="delivery_challans.create"><Link href="/delivery-challans/create">
                           <Button size="sm">
                             <Plus className="mr-1.5 h-4 w-4" /> New Delivery Challan
                           </Button>
-                        </Link>
+                        </Link></Allow>
                       }
                     />
                   ) : (
@@ -362,25 +364,25 @@ export default function DeliveryChallansPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
+                              <Allow any="delivery_challans.update"><DropdownMenuItem asChild>
                                 <Link href={`/delivery-challans/create?id=${challan.id}`} className="flex items-center">
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
                                 </Link>
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                               {challan.status !== 'cancelled' && challan.status !== 'delivered' && (
-                                <DropdownMenuItem onClick={() => handleCancelChallan(challan.id)}>
+                                <Allow any={['delivery_challans.update', 'delivery_challans.delete']}><DropdownMenuItem onClick={() => handleCancelChallan(challan.id)}>
                                   <X className="mr-2 h-4 w-4" />
                                   Cancel
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               )}
-                              <DropdownMenuItem
+                              <Allow any="delivery_challans.delete"><DropdownMenuItem
                                 onClick={() => handleDeleteChallan(challan.id)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>

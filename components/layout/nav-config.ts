@@ -56,9 +56,9 @@ import {
   ArrowsLeftRight,
   Crown,
   CreditCard,
-  DeviceMobile,
 } from '@phosphor-icons/react'
-import { canManageUsers, isSuperAdmin } from '@/lib/roles'
+import { isSuperAdmin } from '@/lib/roles'
+import { canOpenPage } from '@/lib/permissions'
 
 export interface NavItem {
   name: string
@@ -69,17 +69,13 @@ export interface NavItem {
   children?: NavItem[]
   /** When true, only owner / super_admin see this item */
   superAdminOnly?: boolean
-  /** When true, super admins and store admins see this item */
-  userManagementOnly?: boolean
 }
 
 export function filterNavForRole(items: NavItem[], role?: string | null): NavItem[] {
   const allowSuperAdmin = isSuperAdmin(role)
-  const allowUserManagement = canManageUsers(role)
   return items
     .map((item) => {
       if (item.superAdminOnly && !allowSuperAdmin) return null
-      if (item.userManagementOnly && !allowUserManagement) return null
       if (item.children) {
         const children = filterNavForRole(item.children, role)
         if (children.length === 0) return null
@@ -106,6 +102,14 @@ export function filterNavForPageFeatures(
       return item
     })
     .filter((item): item is NavItem => item !== null)
+}
+
+/** Hide pages the user's role doesn't allow. */
+export function filterNavForPermissions(
+  items: NavItem[],
+  user: Parameters<typeof canOpenPage>[0]
+): NavItem[] {
+  return filterNavForPageFeatures(items, (path) => canOpenPage(user, path))
 }
 
 export const navItems: NavItem[] = [
@@ -217,6 +221,7 @@ export const navItems: NavItem[] = [
       { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
       { name: 'Attendance Reminder', href: '/attendance-reminder', icon: BellRinging },
       { name: 'Payroll', href: '/payroll', icon: Money },
+      { name: 'Advance Requests', href: '/advance-requests', icon: HandCoins },
     ],
   },
   {
@@ -246,13 +251,13 @@ export const navItems: NavItem[] = [
     accent: '#dc2626',
     children: [
       { name: 'Stores', href: '/stores', icon: Storefront, superAdminOnly: true },
-      { name: 'User Management', href: '/user-management', icon: Users, userManagementOnly: true },
-      { name: 'Audit Trails', href: '/audit', icon: Scroll, superAdminOnly: true },
+      { name: 'User Management', href: '/user-management', icon: Users },
+      { name: 'Audit Trails', href: '/audit', icon: Scroll },
     ],
   },
+  { name: 'My Work', href: '/my-work', icon: CalendarCheck, accent: '#db2777' },
   { name: 'Notifications', href: '/notifications', icon: Bell, accent: '#d97706' },
-  { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490', superAdminOnly: true },
-  { name: 'Shop App', href: '/shop-app', icon: DeviceMobile, accent: '#be123c', superAdminOnly: true },
+  { name: 'Customer Portal', href: '/customer-portal', icon: GlobeHemisphereWest, accent: '#0e7490' },
   { name: 'Support Requests', href: '/support-requests', icon: Ticket, accent: '#be123c', superAdminOnly: true },
   { name: 'Notification Center', href: '/notification-center', icon: BellRinging, accent: '#ea580c', superAdminOnly: true },
   { name: 'Announcements', href: '/announcements', icon: FlagBanner, accent: '#7c3aed', superAdminOnly: true },

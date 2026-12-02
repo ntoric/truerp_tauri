@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -168,7 +170,6 @@ function isAdvanceLocked(a: StaffAdvance) {
   return a.status !== 'pending' || a.recovered_amount > 0 || !!a.recovered_by_payroll_id
 }
 
-const ADVANCE_MANAGE_ROLES = new Set(['owner', 'super_admin', 'admin', 'manager'])
 
 function formatSalaryType(t: string) {
   if (t === 'daily') return 'Daily'
@@ -199,7 +200,7 @@ export default function StaffDetailPage() {
   const { accounts: bankAccounts, primaryAccount } = useBankAccounts()
   const { confirm, confirmDialog } = useConfirmDialog()
   const { user } = useAuth()
-  const canManageAdvance = ADVANCE_MANAGE_ROLES.has(user?.role || '')
+  const canManageAdvance = can(user, 'payroll.advances')
   const [editingAdvance, setEditingAdvance] = useState<StaffAdvance | null>(null)
   const [editAdvanceSaving, setEditAdvanceSaving] = useState(false)
   const [editAdvanceForm, setEditAdvanceForm] = useState({
@@ -868,9 +869,9 @@ export default function StaffDetailPage() {
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4" /> Extra Amounts
               </CardTitle>
-              <Button size="sm" variant="outline" onClick={openExtraDialog}>
+              <Allow any="payroll.advances"><Button size="sm" variant="outline" onClick={openExtraDialog}>
                 <Plus className="mr-1.5 h-4 w-4" /> Add Extra
-              </Button>
+              </Button></Allow>
             </div>
             <p className="text-xs text-gray-500">
               Extra amounts stay due until they are added to or deducted from the next salary payment.
@@ -937,9 +938,9 @@ export default function StaffDetailPage() {
                         </Button>
                       )}
                       {e.status !== 'settled' && !e.settled_by_payroll_id && (
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteExtra(e)} title="Delete">
+                        <Allow any="payroll.advances"><Button variant="ghost" size="sm" onClick={() => handleDeleteExtra(e)} title="Delete">
                           <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
+                        </Button></Allow>
                       )}
                     </TableCell>
                   </TableRow>
@@ -1215,9 +1216,9 @@ export default function StaffDetailPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsExtraDialogOpen(false)} disabled={extraSaving}>Cancel</Button>
-              <Button onClick={handleCreateExtra} disabled={extraSaving}>
+              <Allow any="payroll.advances"><Button onClick={handleCreateExtra} disabled={extraSaving}>
                 {extraSaving ? 'Saving...' : 'Save Extra Amount'}
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1309,9 +1310,9 @@ export default function StaffDetailPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setRedeemingExtra(null)} disabled={redeemSaving}>Cancel</Button>
-              <Button onClick={handleRedeemExtra} disabled={redeemSaving}>
+              <Allow any="payroll.advances"><Button onClick={handleRedeemExtra} disabled={redeemSaving}>
                 {redeemSaving ? 'Paying...' : 'Pay Out'}
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1383,9 +1384,9 @@ export default function StaffDetailPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditingAdvance(null)} disabled={editAdvanceSaving}>Close</Button>
-              <Button onClick={handleEditAdvance} disabled={editAdvanceSaving}>
+              <Allow any="payroll.advances"><Button onClick={handleEditAdvance} disabled={editAdvanceSaving}>
                 {editAdvanceSaving ? 'Saving...' : 'Save Changes'}
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1412,9 +1413,9 @@ export default function StaffDetailPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setCancellingAdvance(null)} disabled={cancelSaving}>Keep Advance</Button>
-              <Button variant="destructive" onClick={handleCancelAdvance} disabled={cancelSaving || !cancelReason.trim()}>
+              <Allow any="payroll.advances"><Button variant="destructive" onClick={handleCancelAdvance} disabled={cancelSaving || !cancelReason.trim()}>
                 {cancelSaving ? 'Cancelling...' : 'Cancel Advance'}
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>

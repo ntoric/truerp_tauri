@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Search } from 'lucide-react'
 import { apiFetch } from '@/hooks/useAuth'
@@ -146,7 +147,11 @@ export function ProductSearchSelect({
                   </span>
                 </span>
                 <span className="shrink-0 text-gray-600">
-                  {formatCurrency(Number(product[priceField]) || 0)}
+                  {priceField === 'sale_price' ? (
+                    formatCurrency(Number(product.sale_price) || 0)
+                  ) : (
+                    <Allow any="products.cost_price">{formatCurrency(Number(product.purchase_price) || 0)}</Allow>
+                  )}
                 </span>
               </button>
             ))

@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -179,6 +181,20 @@ export default function SettingsPage() {
   useEffect(() => {
     setUpdatesEnabled(hasDesktopUpdater())
   }, [])
+
+  // Land on the user's own account when their role doesn't include the tab.
+  useEffect(() => {
+    const needs: Record<string, string[]> = {
+      business: ['settings.read', 'settings.update'],
+      invoice: ['settings.read', 'settings.update'],
+      messaging: ['settings.read', 'settings.update'],
+      print: ['settings.read', 'settings.update', 'settings.print'],
+      'weighing-scale': ['settings.read', 'settings.update'],
+      reminders: ['notifications.reminders', 'settings.update'],
+      ca: ['settings.ca_share'],
+    }
+    if (authUser && needs[activeTab] && !can(authUser, ...needs[activeTab])) setActiveTab('account')
+  }, [activeTab, authUser])
 
   useEffect(() => {
     if (activeTab === 'reminders' && !remindersEnabled) {
@@ -616,10 +632,10 @@ export default function SettingsPage() {
               ]
             }`}
           >
-            <TabsTrigger value="business" className="flex items-center gap-2">
+            <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="business" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               <span className="hidden lg:inline">Business</span>
-            </TabsTrigger>
+            </TabsTrigger></Allow>
             <TabsTrigger value="account" className="flex items-center gap-2">
               <User className="h-4 w-4" />
               <span className="hidden lg:inline">Account</span>
@@ -628,33 +644,33 @@ export default function SettingsPage() {
               <Palette className="h-4 w-4" />
               <span className="hidden lg:inline">Appearance</span>
             </TabsTrigger>
-            <TabsTrigger value="invoice" className="flex items-center gap-2">
+            <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="invoice" className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
               <span className="hidden lg:inline">Invoice</span>
-            </TabsTrigger>
-            <TabsTrigger value="messaging" className="flex items-center gap-2">
+            </TabsTrigger></Allow>
+            <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="messaging" className="flex items-center gap-2">
               <MessagesSquare className="h-4 w-4" />
               <span className="hidden lg:inline">Messaging</span>
-            </TabsTrigger>
-            <TabsTrigger value="print" className="flex items-center gap-2">
+            </TabsTrigger></Allow>
+            <Allow any={['settings.read', 'settings.update', 'settings.print']}><TabsTrigger value="print" className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               <span className="hidden lg:inline">Print</span>
-            </TabsTrigger>
-            <TabsTrigger value="weighing-scale" className="flex items-center gap-2">
+            </TabsTrigger></Allow>
+            <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="weighing-scale" className="flex items-center gap-2">
               <Scale className="h-4 w-4" />
               <span className="hidden lg:inline">Scale</span>
-            </TabsTrigger>
+            </TabsTrigger></Allow>
             {remindersEnabled && (
-              <TabsTrigger value="reminders" className="flex items-center gap-2">
+              <Allow any={['notifications.reminders', 'settings.update']}><TabsTrigger value="reminders" className="flex items-center gap-2">
                 <Bell className="h-4 w-4" />
                 <span className="hidden lg:inline">Reminders</span>
-              </TabsTrigger>
+              </TabsTrigger></Allow>
             )}
             {caShareEnabled && (
-              <TabsTrigger value="ca" className="flex items-center gap-2">
+              <Allow any="settings.ca_share"><TabsTrigger value="ca" className="flex items-center gap-2">
                 <Share2 className="h-4 w-4" />
                 <span className="hidden lg:inline">CA Share</span>
-              </TabsTrigger>
+              </TabsTrigger></Allow>
             )}
             {updatesEnabled && (
               <TabsTrigger value="updates" className="flex items-center gap-2">
@@ -669,14 +685,14 @@ export default function SettingsPage() {
           </TabsList>
 
           {/* Business Settings Tab */}
-          <TabsContent value="business">
+          <Allow any={['settings.read', 'settings.update']}><TabsContent value="business">
             <Card>
               <CardHeader className="flex flex-row items-center gap-2">
                 <Building2 className="h-5 w-5 text-blue-600" />
                 <CardTitle>Manage Business</CardTitle>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleBusinessSubmit} className="space-y-6">
+                <Allow any="settings.update" disable><form onSubmit={handleBusinessSubmit} className="space-y-6">
                   {/* Logo and Signature Upload */}
                   <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="space-y-2">
@@ -689,7 +705,7 @@ export default function SettingsPage() {
                               alt="Business Logo" 
                               className={`object-contain p-2 ${logoPreviewBoxClass(business.logo_aspect_ratio)}`}
                             />
-                            <Button
+                            <Allow any="settings.update"><Button
                               type="button"
                               variant="destructive"
                               size="sm"
@@ -699,7 +715,7 @@ export default function SettingsPage() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Remove
-                            </Button>
+                            </Button></Allow>
                           </div>
                         )}
                         <div className="space-y-1.5">
@@ -839,10 +855,10 @@ export default function SettingsPage() {
                     {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Save Changes
                   </Button>
-                </form>
+                </form></Allow>
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent></Allow>
 
           {/* Account Settings Tab */}
           <TabsContent value="account">
@@ -879,7 +895,7 @@ export default function SettingsPage() {
           </TabsContent>
 
           {/* Invoice Settings Tab */}
-          <TabsContent value="invoice">
+          <Allow any={['settings.read', 'settings.update']}><TabsContent value="invoice">
             {isSuperAdmin(authUser?.role) && (
             <Card className="mb-6 border-blue-100 bg-blue-50/40">
               <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
@@ -901,7 +917,7 @@ export default function SettingsPage() {
                 <CardTitle>Invoice Settings</CardTitle>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleInvoiceSettingsSubmit} className="space-y-4">
+                <Allow any={['settings.update', 'settings.print']} disable><form onSubmit={handleInvoiceSettingsSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="template">Template</Label>
@@ -981,7 +997,7 @@ export default function SettingsPage() {
                     {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Save Invoice Settings
                   </Button>
-                </form>
+                </form></Allow>
               </CardContent>
             </Card>
 
@@ -993,7 +1009,7 @@ export default function SettingsPage() {
                 <p className="text-sm text-muted-foreground">
                   Define extra fields for sales invoices (PO number, project code, etc.). Values appear on the invoice form and optionally on PDF.
                 </p>
-                <form onSubmit={createCustomField} className="grid gap-4 sm:grid-cols-2">
+                <Allow any="settings.update" disable><form onSubmit={createCustomField} className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Label</Label>
                     <Input
@@ -1045,7 +1061,7 @@ export default function SettingsPage() {
                   <div className="sm:col-span-2">
                     <Button type="submit" disabled={saving}>Add custom field</Button>
                   </div>
-                </form>
+                </form></Allow>
                 {invoiceCustomFields.length > 0 && (
                   <ul className="divide-y rounded-md border">
                     {customFieldsPagination.paginatedItems.map((f) => (
@@ -1054,9 +1070,9 @@ export default function SettingsPage() {
                           <span className="font-medium">{f.label}</span>
                           <span className="ml-2 text-muted-foreground">({f.field_key} · {f.field_type})</span>
                         </div>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteCustomField(f.id)}>
+                        <Allow any="settings.update"><Button type="button" variant="ghost" size="sm" onClick={() => deleteCustomField(f.id)}>
                           Remove
-                        </Button>
+                        </Button></Allow>
                       </li>
                     ))}
                   </ul>
@@ -1070,19 +1086,19 @@ export default function SettingsPage() {
                 />
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent></Allow>
 
-          <TabsContent value="print">
+          <Allow any={['settings.read', 'settings.update', 'settings.print']}><TabsContent value="print">
             <PrintSettingsCard />
-          </TabsContent>
+          </TabsContent></Allow>
 
-          <TabsContent value="weighing-scale">
+          <Allow any={['settings.read', 'settings.update']}><TabsContent value="weighing-scale">
             <WeighingScaleSettingsCard />
-          </TabsContent>
+          </TabsContent></Allow>
 
           {/* Reminders Tab */}
           {remindersEnabled && (
-          <TabsContent value="reminders">
+          <Allow any={['notifications.reminders', 'settings.update']}><TabsContent value="reminders">
             <Card>
               <CardHeader className="flex flex-row items-center gap-2">
                 <Bell className="h-5 w-5 text-blue-600" />
@@ -1098,7 +1114,7 @@ export default function SettingsPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
-                <form onSubmit={handleCreateReminder} className="space-y-4">
+                <Allow any={['notifications.reminders', 'settings.update']} disable><form onSubmit={handleCreateReminder} className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="reminder_title">Title *</Label>
@@ -1146,7 +1162,7 @@ export default function SettingsPage() {
                     {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Add Reminder
                   </Button>
-                </form>
+                </form></Allow>
 
                 <div className="space-y-2">
                   <h3 className="font-semibold">Your Reminders</h3>
@@ -1173,12 +1189,12 @@ export default function SettingsPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent></Allow>
           )}
 
           {/* CA Report Sharing Tab */}
           {caShareEnabled && (
-          <TabsContent value="ca">
+          <Allow any="settings.ca_share"><TabsContent value="ca">
             <Card>
               <CardHeader className="flex flex-row items-center gap-2">
                 <Share2 className="h-5 w-5 text-blue-600" />
@@ -1243,7 +1259,7 @@ export default function SettingsPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent></Allow>
           )}
 
           {/* System Updates Tab */}

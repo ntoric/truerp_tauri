@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -158,11 +159,11 @@ function PurchaseBillViewContent() {
             <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/purchase-invoices/create?id=${bill.id}`}>
+            <Allow any="purchases.update"><Link href={`/purchase-invoices/create?id=${bill.id}`}>
               <Button variant="outline">
                 <Edit className="mr-2 h-4 w-4" /> Edit
               </Button>
-            </Link>
+            </Link></Allow>
             <Button variant="outline" onClick={() => void handleDownloadPdf()} disabled={downloading}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

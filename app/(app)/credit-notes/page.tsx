@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -50,7 +52,7 @@ interface CreditNote {
 
 export default function CreditNotesPage() {
   const { user, loading: authLoading } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'credit_notes.delete')
   const router = useRouter()
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
@@ -201,9 +203,9 @@ export default function CreditNotesPage() {
       <div className="space-y-3">
         <div className="app-page-subheader">
           <h1 className="app-page-title">Credit Notes</h1>
-          <Button onClick={() => router.push('/credit-notes/create')}>
+          <Allow any="credit_notes.create"><Button onClick={() => router.push('/credit-notes/create')}>
             <Plus className="mr-2 h-4 w-4" /> New Credit Note
-          </Button>
+          </Button></Allow>
         </div>
 
         <Card>
@@ -255,9 +257,9 @@ export default function CreditNotesPage() {
                 <span className="text-sm text-gray-600">{selectedNotes.size} selected</span>
                 {canDelete && (
                   <div className="ml-auto">
-                    <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteNotes}>
+                    <Allow any="credit_notes.delete"><Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={handleBulkDeleteNotes}>
                       <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-                    </Button>
+                    </Button></Allow>
                   </div>
                 )}
               </div>
@@ -308,25 +310,25 @@ export default function CreditNotesPage() {
                             View
                           </DropdownMenuItem>
                           {note.status === 'draft' && (
-                            <DropdownMenuItem onClick={() => router.push(`/credit-notes/${note.id}/edit`)}>
+                            <Allow any="credit_notes.update"><DropdownMenuItem onClick={() => router.push(`/credit-notes/${note.id}/edit`)}>
                               <Pencil className="mr-2 h-4 w-4" />
                               Edit
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                           )}
                           {note.status !== 'cancelled' && (
-                            <DropdownMenuItem onClick={() => handleCancel(note.id)}>
+                            <Allow any={['credit_notes.update', 'credit_notes.delete']}><DropdownMenuItem onClick={() => handleCancel(note.id)}>
                               <X className="mr-2 h-4 w-4" />
                               Cancel
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                           )}
                           {canDelete && note.status === 'draft' && (
-                            <DropdownMenuItem
+                            <Allow any="credit_notes.delete"><DropdownMenuItem
                               onClick={() => handleDelete(note.id)}
                               className="text-red-600"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
                               Delete
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>

@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import { useStore } from '@/hooks/useStore'
@@ -636,7 +637,7 @@ export default function AttendancePage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
+                <Allow any="attendance.mark"><Button
                   size="sm"
                   onClick={markUnmarkedPresent}
                   disabled={bulkMarking || notMarkedCount === 0}
@@ -644,15 +645,15 @@ export default function AttendancePage() {
                 >
                   {bulkMarking ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-1.5 h-4 w-4" />}
                   Mark unmarked present
-                </Button>
-                <Button
+                </Button></Allow>
+                <Allow any="attendance.mark"><Button
                   size="sm"
                   variant="outline"
                   onClick={markAllPresent}
                   disabled={bulkMarking || activeStaffs.length === 0}
                 >
                   Mark all present
-                </Button>
+                </Button></Allow>
                 {notMarkedCount > 0 && statusFilter !== 'not_marked' && (
                   <Button
                     size="sm"
@@ -775,7 +776,7 @@ export default function AttendancePage() {
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button
+                  <Allow any="attendance.mark"><Button
                     variant="destructive"
                     size="sm"
                     onClick={handleBulkDelete}
@@ -783,7 +784,7 @@ export default function AttendancePage() {
                   >
                     <Trash2 className="mr-1.5 h-4 w-4" />
                     Clear{selectedDeletableCount > 0 ? ` (${selectedDeletableCount})` : ''}
-                  </Button>
+                  </Button></Allow>
                 </div>
               )}
             </div>
@@ -831,7 +832,7 @@ export default function AttendancePage() {
                         <div className="flex items-center gap-0.5">
                           {isMarking && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground mr-1 shrink-0" />}
                           {QUICK_STATUS.map((opt) => (
-                            <button
+                            <Allow any="attendance.mark" key={opt.value}><button
                               key={opt.value}
                               type="button"
                               disabled={isMarking || bulkMarking}
@@ -844,7 +845,7 @@ export default function AttendancePage() {
                               )}
                             >
                               {opt.short}
-                            </button>
+                            </button></Allow>
                           ))}
                         </div>
                       </TableCell>
@@ -866,7 +867,7 @@ export default function AttendancePage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-0.5">
-                          <Button
+                          <Allow any="attendance.mark"><Button
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
@@ -874,9 +875,9 @@ export default function AttendancePage() {
                             onClick={() => handleEdit(staff, attendance)}
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                          </Button>
+                          </Button></Allow>
                           {attendance && (
-                            <Button
+                            <Allow any="attendance.mark"><Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 text-red-500 hover:text-red-600"
@@ -884,7 +885,7 @@ export default function AttendancePage() {
                               onClick={() => void handleDelete(attendance)}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            </Button></Allow>
                           )}
                         </div>
                       </TableCell>
@@ -982,7 +983,7 @@ export default function AttendancePage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleSubmit}>Save</Button>
+              <Allow any="attendance.mark"><Button onClick={handleSubmit}>Save</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -997,10 +998,10 @@ export default function AttendancePage() {
             </p>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsBulkStatusConfirmOpen(false)}>Cancel</Button>
-              <Button onClick={() => void confirmBulkMark()} disabled={bulkMarking}>
+              <Allow any="attendance.mark"><Button onClick={() => void confirmBulkMark()} disabled={bulkMarking}>
                 {bulkMarking && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                 Confirm
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -290,12 +291,12 @@ export default function GSTPage() {
                     </select>
                   </div>
                   <div className="flex gap-2">
-                    <Button onClick={handleGenerateEInvoice} disabled={!selectedInvoiceId} className="flex items-center gap-2">
+                    <Allow any="einvoice.manage"><Button onClick={handleGenerateEInvoice} disabled={!selectedInvoiceId} className="flex items-center gap-2">
                       <FileCheck className="h-4 w-4" /> Generate E-Invoice
-                    </Button>
-                    <Button onClick={handleCancelEInvoice} disabled={!selectedInvoiceId} variant="destructive" className="flex items-center gap-2">
+                    </Button></Allow>
+                    <Allow any="einvoice.manage"><Button onClick={handleCancelEInvoice} disabled={!selectedInvoiceId} variant="destructive" className="flex items-center gap-2">
                       <XCircle className="h-4 w-4" /> Cancel E-Invoice
-                    </Button>
+                    </Button></Allow>
                   </div>
                   {eInvoiceResult && (
                     <Card className="bg-green-50 border-green-200">
@@ -314,9 +315,9 @@ export default function GSTPage() {
                 <CardHeader><CardTitle className="flex items-center gap-2"><Truck className="h-5 w-5" />E-Way Bill</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex gap-2">
-                    <Button onClick={handleGenerateEWayBill} disabled={!selectedInvoiceId} className="flex items-center gap-2">
+                    <Allow any="einvoice.manage"><Button onClick={handleGenerateEWayBill} disabled={!selectedInvoiceId} className="flex items-center gap-2">
                       <Truck className="h-4 w-4" /> Generate E-Way Bill
-                    </Button>
+                    </Button></Allow>
                   </div>
                   {ewayBillResult && (
                     <Card className="bg-blue-50 border-blue-200">

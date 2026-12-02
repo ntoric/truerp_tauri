@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -32,6 +34,7 @@ import {
   Copy,
   QrCode,
   ChevronsUpDown,
+  Plus,
 } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { QRCodeSVG } from 'qrcode.react'
@@ -49,7 +52,6 @@ import {
 } from '@/components/ui/dialog'
 import {
   assignableRolesFor,
-  canManageUsers,
   isSuperAdmin,
   roleLabel,
 } from '@/lib/roles'
@@ -61,6 +63,8 @@ interface AppUser {
   email: string
   phone: string
   role: string
+  roles?: string[]
+  custom_roles?: { id: string; name: string }[]
   is_active: boolean
   two_factor_enabled: boolean
   must_change_password?: boolean
@@ -212,12 +216,124 @@ async function copyText(text: string, label: string) {
   }
 }
 
+const CUSTOM_ROLE_PREFIX = 'custom:'
+
+const EMPTY_ROLE_FORM = { name: '', description: '', permissionIds: [] as string[] }
+
+interface RoleOption {
+  value: string
+  label: string
+}
+
+/** A user's roles as picker options: built-in key or custom:<id>. */
+function userRoleOptions(u: AppUser): RoleOption[] {
+  const custom = u.custom_roles ?? []
+  return [
+    ...(u.roles ?? [u.role]).map((r) => ({ value: r, label: roleLabel(r) })),
+    ...custom.map((r) => ({ value: `${CUSTOM_ROLE_PREFIX}${r.id}`, label: r.name })),
+  ]
+}
+
+/** Turns picker values into the API fields. */
+function rolePayload(values: string[]) {
+  return {
+    roles: values.filter((v) => !v.startsWith(CUSTOM_ROLE_PREFIX)),
+    custom_role_ids: values
+      .filter((v) => v.startsWith(CUSTOM_ROLE_PREFIX))
+      .map((v) => v.slice(CUSTOM_ROLE_PREFIX.length)),
+  }
+}
+
+// Multi-select for roles. Changes are applied together, since each save
+// reloads the table.
+function RoleMultiSelect({
+  options,
+  value,
+  onApply,
+  disabled,
+}: {
+  options: RoleOption[]
+  value: string[]
+  onApply: (values: string[]) => void
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<string[]>(value)
+  const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? roleLabel(v)
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft(value)
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-label="Select roles"
+          className="h-auto min-h-9 w-full min-w-[160px] justify-between gap-2 px-3 py-1.5 font-normal"
+        >
+          <span className="flex min-w-0 flex-wrap gap-1">
+            {value.map((v) => (
+              <Badge key={v} variant="secondary" className="max-w-[150px] truncate">
+                {labelOf(v)}
+              </Badge>
+            ))}
+          </span>
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 space-y-2 p-2" align="start">
+        <div className="max-h-60 space-y-0.5 overflow-y-auto">
+          {options.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-white/10"
+            >
+              <Checkbox
+                checked={draft.includes(o.value)}
+                onCheckedChange={() =>
+                  setDraft((prev) =>
+                    prev.includes(o.value)
+                      ? prev.filter((v) => v !== o.value)
+                      : [...prev, o.value]
+                  )
+                }
+              />
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>
+        {draft.length === 0 && (
+          <p className="px-2 text-xs text-destructive">Select at least one role.</p>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          className="w-full"
+          disabled={draft.length === 0}
+          onClick={() => {
+            setOpen(false)
+            const unchanged =
+              draft.length === value.length && draft.every((v) => value.includes(v))
+            if (!unchanged) onApply(draft)
+          }}
+        >
+          Apply
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export default function UserManagementPage() {
   const { user, loading: authLoading } = useAuth()
   const { stores, activeStore } = useStore()
   const { confirm, confirmDialog } = useConfirmDialog()
   const isSA = !!user && isSuperAdmin(user.role)
-  const assignableRoles = useMemo(() => assignableRolesFor(user?.role), [user?.role])
 
   const [activeTab, setActiveTab] = useState('users')
   const [loading, setLoading] = useState(true)
@@ -225,6 +341,17 @@ export default function UserManagementPage() {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [users, setUsers] = useState<AppUser[]>([])
   const [roles, setRoles] = useState<Role[]>([])
+  const assignableRoles = useMemo(
+    () => [
+      ...assignableRolesFor(user?.role),
+      ...(isSA
+        ? roles
+            .filter((r) => !r.system_key && r.is_active)
+            .map((r) => ({ value: `${CUSTOM_ROLE_PREFIX}${r.id}`, label: r.name }))
+        : []),
+    ],
+    [user?.role, isSA, roles]
+  )
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([])
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([])
@@ -233,11 +360,12 @@ export default function UserManagementPage() {
     email: '',
     password: '',
     phone: '',
-    role: 'staff',
+    roles: ['staff'],
     store_id: '',
     store_ids: [] as string[],
   })
-  const [roleForm, setRoleForm] = useState({ name: '', description: '', permissionIds: [] as string[] })
+  const [roleForm, setRoleForm] = useState(EMPTY_ROLE_FORM)
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false)
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null)
   const [twoFa, setTwoFa] = useState({
     enabled: false,
@@ -271,7 +399,7 @@ export default function UserManagementPage() {
   )
 
   const fetchCore = useCallback(async () => {
-    if (!user || !canManageUsers(user.role)) return
+    if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) return
     setLoading(true)
     try {
       const usersPath = isSuperAdmin(user.role) ? '/settings/users?all=true' : '/settings/users'
@@ -325,7 +453,7 @@ export default function UserManagementPage() {
   }, [user])
 
   useEffect(() => {
-    if (!authLoading && user && canManageUsers(user.role)) {
+    if (!authLoading && user && can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) {
       fetchCore()
     } else if (!authLoading) {
       setLoading(false)
@@ -347,7 +475,7 @@ export default function UserManagementPage() {
         email: newUser.email,
         password: newUser.password,
         phone: newUser.phone,
-        role: newUser.role,
+        ...rolePayload(newUser.roles),
       }
       if (isSA) {
         const ids = newUser.store_ids.length
@@ -371,7 +499,7 @@ export default function UserManagementPage() {
           email: '',
           password: '',
           phone: '',
-          role: 'staff',
+          roles: ['staff'],
           store_id: isSA ? activeStore?.id || '' : '',
           store_ids: isSA && activeStore?.id ? [activeStore.id] : [],
         })
@@ -476,8 +604,7 @@ export default function UserManagementPage() {
         : await apiFetch('/compliance/roles', { method: 'POST', body: JSON.stringify(payload) })
       if (res.ok) {
         notifySuccess(editingRoleId ? 'Role updated' : 'Role created')
-        setRoleForm({ name: '', description: '', permissionIds: [] })
-        setEditingRoleId(null)
+        setRoleDialogOpen(false)
         fetchCore()
       } else {
         const err = await res.json()
@@ -491,7 +618,7 @@ export default function UserManagementPage() {
   const handleDeleteRole = async (id: string) => {
     if (!(await confirm({
       title: 'Delete role?',
-      description: 'Are you sure you want to delete this role? This action cannot be undone.',
+      description: 'Roles that are still assigned to users cannot be deleted. This action cannot be undone.',
     }))) return
     const res = await apiFetch(`/compliance/roles/${id}`, { method: 'DELETE' })
     if (res.ok) {
@@ -503,6 +630,12 @@ export default function UserManagementPage() {
     }
   }
 
+  const startCreateRole = () => {
+    setEditingRoleId(null)
+    setRoleForm(EMPTY_ROLE_FORM)
+    setRoleDialogOpen(true)
+  }
+
   const startEditRole = (role: Role) => {
     setEditingRoleId(role.id)
     setRoleForm({
@@ -510,6 +643,7 @@ export default function UserManagementPage() {
       description: role.description,
       permissionIds: role.permissions?.map((p) => p.id) || [],
     })
+    setRoleDialogOpen(true)
   }
 
   const setup2FA = async () => {
@@ -573,7 +707,7 @@ export default function UserManagementPage() {
     )
   }
 
-  if (!user || !canManageUsers(user.role)) {
+  if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) {
     return (
       <DashboardLayout>
         <Card className="max-w-lg">
@@ -607,7 +741,7 @@ export default function UserManagementPage() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
+              <TableHead>Roles</TableHead>
               {showStore && <TableHead>Store</TableHead>}
               <TableHead>2FA</TableHead>
               <TableHead>Status</TableHead>
@@ -620,27 +754,26 @@ export default function UserManagementPage() {
                 <TableCell className="font-medium">{u.name}</TableCell>
                 <TableCell>{u.email}</TableCell>
                 <TableCell>
-                  {allowRoleEdit && !isSuperAdmin(u.role) ? (
-                    <Select
-                      value={u.role}
-                      onValueChange={(value) => handleUpdateUser(u, { role: value })}
-                    >
-                      <SelectTrigger className="w-[140px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {!assignableRoles.some((r) => r.value === u.role) && (
-                          <SelectItem value={u.role}>{roleLabel(u.role)}</SelectItem>
-                        )}
-                        {assignableRoles.map((r) => (
-                          <SelectItem key={r.value} value={r.value}>
-                            {r.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  {allowRoleEdit && can(user, 'users.update') && !isSuperAdmin(u.role) ? (
+                    <RoleMultiSelect
+                      options={[
+                        ...assignableRoles,
+                        ...userRoleOptions(u).filter(
+                          (held) => !assignableRoles.some((r) => r.value === held.value)
+                        ),
+                      ]}
+                      value={userRoleOptions(u).map((r) => r.value)}
+                      disabled={saving}
+                      onApply={(values) => handleUpdateUser(u, rolePayload(values))}
+                    />
                   ) : (
-                    <Badge variant="secondary">{roleLabel(u.role)}</Badge>
+                    <span className="flex flex-wrap gap-1">
+                      {userRoleOptions(u).map((r) => (
+                        <Badge key={r.value} variant="secondary">
+                          {r.label}
+                        </Badge>
+                      ))}
+                    </span>
                   )}
                 </TableCell>
                 {showStore && (
@@ -675,11 +808,11 @@ export default function UserManagementPage() {
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col gap-1">
-                    <Switch
+                    <Allow any="users.update" disable><Switch
                       checked={u.is_active}
                       disabled={isSuperAdmin(u.role) || saving}
                       onCheckedChange={(checked) => handleToggleUserActive(u, checked)}
-                    />
+                    /></Allow>
                     {u.must_change_password && (
                       <Badge className="w-fit bg-amber-100 text-amber-900">Temp login</Badge>
                     )}
@@ -702,9 +835,9 @@ export default function UserManagementPage() {
                       </Button>
                     )}
                     {!isSuperAdmin(u.role) && (
-                      <Button variant="destructive" size="sm" onClick={() => handleDeleteUser(u.id)}>
+                      <Allow any="users.delete"><Button variant="destructive" size="sm" onClick={() => handleDeleteUser(u.id)}>
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </Button></Allow>
                     )}
                   </div>
                 </TableCell>
@@ -737,7 +870,7 @@ export default function UserManagementPage() {
             {isSA && <TabsTrigger value="super-admin">Super Admin</TabsTrigger>}
             {isSA && <TabsTrigger value="admins">Admin users</TabsTrigger>}
             {isSA && <TabsTrigger value="staff">Staff users</TabsTrigger>}
-            {isSA && <TabsTrigger value="roles">Role permissions</TabsTrigger>}
+            {isSA && <TabsTrigger value="roles">Roles &amp; permissions</TabsTrigger>}
             {isSA && <TabsTrigger value="activity">Activity logs</TabsTrigger>}
             {isSA && <TabsTrigger value="audit">Audit trails</TabsTrigger>}
             <TabsTrigger value="2fa">Two-factor auth</TabsTrigger>
@@ -757,7 +890,7 @@ export default function UserManagementPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <form onSubmit={handleCreateUser} className="grid gap-4 sm:grid-cols-2">
+                <Allow any="users.create"><form onSubmit={handleCreateUser} className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Name</Label>
                     <Input
@@ -793,22 +926,12 @@ export default function UserManagementPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Role</Label>
-                    <Select
-                      value={newUser.role}
-                      onValueChange={(value) => setNewUser({ ...newUser, role: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {assignableRoles.map((r) => (
-                          <SelectItem key={r.value} value={r.value}>
-                            {r.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label>Roles</Label>
+                    <RoleMultiSelect
+                      options={assignableRoles}
+                      value={newUser.roles}
+                      onApply={(roles) => setNewUser({ ...newUser, roles })}
+                    />
                   </div>
                   {isSA ? (
                     <div className="space-y-2">
@@ -853,7 +976,7 @@ export default function UserManagementPage() {
                       Add user
                     </Button>
                   </div>
-                </form>
+                </form></Allow>
                 <UserTable rows={manageableUsers} allowRoleEdit showStore={isSA} showResetPassword={isSA} />
                 {manageableUsers.length === 0 && (
                   <PremiumEmpty compact icon={Users} title="No users yet" hint="Users you invite will appear here." />
@@ -939,58 +1062,22 @@ export default function UserManagementPage() {
           {isSA && (
             <TabsContent value="roles" className="space-y-4">
               <Card>
-                <CardHeader>
-                  <CardTitle>Role permissions</CardTitle>
-                  <CardDescription>
-                    Choose exactly what each role can see and do. Built-in roles match the Admin, Manager,
-                    Accountant and Staff user roles and start with sensible defaults; you can change them or
-                    create your own.
-                  </CardDescription>
+                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+                  <div className="max-w-2xl space-y-1.5">
+                    <CardTitle>Roles &amp; permissions</CardTitle>
+                    <CardDescription>
+                      Choose what each role can see and do. Changes apply immediately. Built-in roles are
+                      set per store: you are editing {activeStore?.name || 'the selected store'}. Custom
+                      roles are shared by all stores, and people with several roles get their combined
+                      access.
+                    </CardDescription>
+                  </div>
+                  <Button type="button" onClick={startCreateRole}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    New role
+                  </Button>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <form onSubmit={handleSaveRole} className="space-y-4 rounded-lg border p-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label>Role name</Label>
-                        <Input
-                          value={roleForm.name}
-                          onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Input
-                          value={roleForm.description}
-                          onChange={(e) =>
-                            setRoleForm({ ...roleForm, description: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <PermissionPicker
-                      permissions={permissions}
-                      selected={roleForm.permissionIds}
-                      onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
-                    />
-                    <div className="flex gap-2">
-                      <Button type="submit" disabled={saving}>
-                        {editingRoleId ? 'Update role' : 'Create role'}
-                      </Button>
-                      {editingRoleId && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingRoleId(null)
-                            setRoleForm({ name: '', description: '', permissionIds: [] })
-                          }}
-                        >
-                          Cancel edit
-                        </Button>
-                      )}
-                    </div>
-                  </form>
                   <div className="space-y-3">
                     {roles.map((role) => (
                       <div
@@ -1251,6 +1338,77 @@ export default function UserManagementPage() {
             </Card>
           </TabsContent>
         </Tabs>
+        <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+          <DialogContent className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>{editingRoleId ? 'Edit role' : 'New role'}</DialogTitle>
+              <DialogDescription>Name the role and choose its permissions.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSaveRole} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="role-name">Role name</Label>
+                  <Input
+                    id="role-name"
+                    value={roleForm.name}
+                    onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
+                    placeholder="e.g. Store Keeper"
+                    minLength={2}
+                    maxLength={50}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="role-description">Description</Label>
+                  <Input
+                    id="role-description"
+                    value={roleForm.description}
+                    onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
+                  />
+                </div>
+              </div>
+              {!editingRoleId && (
+                <div className="space-y-2">
+                  <Label>Copy permissions from (optional)</Label>
+                  <Select
+                    onValueChange={(id) =>
+                      setRoleForm((prev) => ({
+                        ...prev,
+                        permissionIds:
+                          roles.find((r) => r.id === id)?.permissions?.map((p) => p.id) || [],
+                      }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Start from an existing role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {roles.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <PermissionPicker
+                permissions={permissions}
+                selected={roleForm.permissionIds}
+                onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRoleDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {editingRoleId ? 'Update role' : 'Create role'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
         <Dialog
           open={tempPasswordDialog.open}
           onOpenChange={(open) => setTempPasswordDialog((prev) => ({ ...prev, open }))}

@@ -11,6 +11,7 @@ import { useAppearance } from '@/hooks/useAppearance'
 import { cn } from '@/lib/utils'
 import {
   filterNavForPageFeatures,
+  filterNavForPermissions,
   filterNavForRole,
   isNavChildActive,
   navGroupHasActiveChild,
@@ -39,11 +40,14 @@ export default function Sidebar() {
   const [hovered, setHovered] = useState(false)
   const visibleNavItems = useMemo(
     () =>
-      filterNavForPageFeatures(filterNavForRole(navItems, user?.role), isPageEnabled).filter(
+      filterNavForPermissions(
+        filterNavForPageFeatures(filterNavForRole(navItems, user?.role), isPageEnabled),
+        user
+      ).filter(
         // Settings / Logout live in the bottom menubar.
         (item) => item.href !== '/settings'
       ),
-    [user?.role, isPageEnabled]
+    [user, isPageEnabled]
   )
 
   // POS and the "Expanded" sidebar style keep the menu open; "Icons only"
@@ -131,6 +135,7 @@ export default function Sidebar() {
             title="TruERP by Gooseroot"
           >
             <BrandLogo
+              reversed
               showWordmark={isExpanded}
               iconClassName="h-9 w-9 drop-shadow-[0_4px_10px_rgba(62,0,12,0.35)]"
               wordmarkClassName="text-base text-white [&>span]:text-white/85"

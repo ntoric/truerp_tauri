@@ -1,5 +1,6 @@
 'use client'
 
+import { can } from '@/lib/permissions'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -67,7 +68,7 @@ export default function CustomerPortalAdminPage() {
   const [ticketNotes, setTicketNotes] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    if (!authLoading && user && isSuperAdmin(user.role)) {
+    if (!authLoading && user && can(user, 'customer_portal.manage')) {
       loadAll()
     } else if (!authLoading) {
       setLoading(false)
@@ -179,7 +180,7 @@ export default function CustomerPortalAdminPage() {
     )
   }
 
-  if (!user || !isSuperAdmin(user.role)) {
+  if (!user || !can(user, 'customer_portal.manage')) {
     return (
       <DashboardLayout>
         <Card className="max-w-lg">

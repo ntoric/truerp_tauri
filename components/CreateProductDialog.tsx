@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import { useDiscount } from '@/hooks/useDiscount'
@@ -693,7 +694,7 @@ export default function CreateProductDialog({
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <Allow any="products.cost_price"><div className="space-y-2">
                   <Label>Purchase Price</Label>
                   <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-1 min-[420px]:grid-cols-2' : 'grid-cols-1')}>
                     <div className="space-y-2">
@@ -721,7 +722,7 @@ export default function CreateProductDialog({
                       </Select>
                     )}
                   </div>
-                </div>
+                </div></Allow>
               </div>
 
               <div className={cn('grid gap-4', newItem.gst_enabled ? 'grid-cols-1 min-[420px]:grid-cols-2' : 'grid-cols-1')}>
@@ -937,13 +938,13 @@ export default function CreateProductDialog({
               <Button type="button" variant="outline" onClick={() => setShowAddCategoryModal(false)}>
                 Cancel
               </Button>
-              <Button
+              <Allow any="categories.manage"><Button
                 type="button"
                 onClick={handleCreateCategory}
                 disabled={creatingCategory || !newCategory.name.trim()}
               >
                 {creatingCategory ? 'Creating...' : 'Create'}
-              </Button>
+              </Button></Allow>
             </div>
           </div>
         </DialogContent>

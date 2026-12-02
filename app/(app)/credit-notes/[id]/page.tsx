@@ -1,5 +1,7 @@
 'use client'
 
+import { can } from '@/lib/permissions'
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useParams } from 'next/navigation'
@@ -74,7 +76,7 @@ export default function CreditNoteDetailPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
   const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
-  const canDelete = isSuperAdmin(user?.role)
+  const canDelete = can(user, 'credit_notes.delete')
   const [creditNote, setCreditNote] = useState<CreditNote | null>(null)
   const [loading, setLoading] = useState(true)
   const [issuing, setIssuing] = useState(false)
@@ -198,24 +200,24 @@ export default function CreditNoteDetailPage() {
           </div>
           <div className="flex gap-2">
             {creditNote.status !== 'cancelled' && (
-              <Button variant="outline" onClick={handleCancel}>
+              <Allow any={['credit_notes.update', 'credit_notes.delete']}><Button variant="outline" onClick={handleCancel}>
                 Cancel
-              </Button>
+              </Button></Allow>
             )}
             {creditNote.status === 'draft' && (
               <>
-                <Button variant="outline" onClick={() => router.push(`/credit-notes/${creditNote.id}/edit`)}>
+                <Allow any="credit_notes.update"><Button variant="outline" onClick={() => router.push(`/credit-notes/${creditNote.id}/edit`)}>
                   <Pencil className="mr-2 h-4 w-4" /> Edit
-                </Button>
+                </Button></Allow>
                 {canDelete && (
-                  <Button variant="destructive" onClick={handleDelete}>
+                  <Allow any="credit_notes.delete"><Button variant="destructive" onClick={handleDelete}>
                     <Trash2 className="mr-2 h-4 w-4" /> Delete
-                  </Button>
+                  </Button></Allow>
                 )}
-                <Button onClick={handleIssue} disabled={issuing}>
+                <Allow any={['credit_notes.create', 'credit_notes.update']}><Button onClick={handleIssue} disabled={issuing}>
                   {issuing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   Issue Credit Note
-                </Button>
+                </Button></Allow>
               </>
             )}
           </div>

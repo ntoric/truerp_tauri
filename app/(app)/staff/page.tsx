@@ -1,5 +1,7 @@
 'use client'
 
+import Allow from '@/components/Allow'
+import StaffLoginDialog from '@/components/StaffLoginDialog'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -21,7 +23,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, Pencil, Trash2, Search, MoreVertical, Power, Download, Wallet, Sparkles, Users } from 'lucide-react'
+import { can } from '@/lib/permissions'
+import { KeyRound, Plus, Pencil, Trash2, Search, MoreVertical, Power, Download, Wallet, Sparkles, Users } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { usePagination } from '@/hooks/usePagination'
 import PaginationControls from '@/components/ui/pagination-controls'
@@ -75,6 +78,7 @@ export default function StaffPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null)
   const [advanceStaff, setAdvanceStaff] = useState<Staff | null>(null)
+  const [loginStaff, setLoginStaff] = useState<Staff | null>(null)
   const [advanceDate, setAdvanceDate] = useState(new Date().toISOString().split('T')[0])
   const [advanceAmount, setAdvanceAmount] = useState('')
   const [advanceSaving, setAdvanceSaving] = useState(false)
@@ -184,18 +188,18 @@ export default function StaffPage() {
       name: s.name,
       phone: s.phone,
       email: s.email,
-      address: '',
+      address: s.address || '',
       designation: s.designation,
       department: s.department,
       joining_date: s.joining_date?.split('T')[0] || '',
       salary: s.salary,
       salary_type: s.salary_type,
-      bank_name: '',
-      account_number: '',
-      ifsc_code: '',
-      aadhar_number: '',
-      pan_number: '',
-      notes: ''
+      bank_name: s.bank_name || '',
+      account_number: s.account_number || '',
+      ifsc_code: s.ifsc_code || '',
+      aadhar_number: s.aadhar_number || '',
+      pan_number: s.pan_number || '',
+      notes: s.notes || ''
     })
     setIsDialogOpen(true)
   }
@@ -520,7 +524,7 @@ export default function StaffPage() {
             <Button variant="outline" onClick={handleExport} disabled={loading || filteredStaffs.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
-            <Button onClick={() => { setEditingStaff(null); resetForm(); setIsDialogOpen(true) }}><Plus className="mr-2 h-4 w-4" /> Add Staff</Button>
+            <Allow any="staff.create"><Button onClick={() => { setEditingStaff(null); resetForm(); setIsDialogOpen(true) }}><Plus className="mr-2 h-4 w-4" /> Add Staff</Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -588,15 +592,15 @@ export default function StaffPage() {
           {selectedStaff.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <span className="text-sm text-gray-600">{selectedStaff.size} selected</span>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
+              <Allow any="staff.update"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
                 <Power className="mr-2 h-4 w-4" /> Enable
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
+              </Button></Allow>
+              <Allow any="staff.update"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
                 <Power className="mr-2 h-4 w-4" /> Disable
-              </Button>
-              <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+              </Button></Allow>
+              <Allow any="staff.delete"><Button variant="destructive" size="sm" onClick={handleBulkDelete}>
                 <Trash2 className="mr-2 h-4 w-4" /> Delete
-              </Button>
+              </Button></Allow>
             </div>
           )}
           <CardContent className="p-0">
@@ -673,26 +677,32 @@ export default function StaffPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleEdit(s)}>
+                          <Allow any="staff.update"><DropdownMenuItem onClick={() => handleEdit(s)}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => openAdvanceDialog(s)}>
+                          </DropdownMenuItem></Allow>
+                          {can(user, 'staff.update') && can(user, 'staff.salary') && (
+                            <DropdownMenuItem onClick={() => setLoginStaff(s)}>
+                              <KeyRound className="mr-2 h-4 w-4" />
+                              Login account
+                            </DropdownMenuItem>
+                          )}
+                          <Allow any="payroll.advances"><DropdownMenuItem onClick={() => openAdvanceDialog(s)}>
                             <Wallet className="mr-2 h-4 w-4" />
                             Pay Advance Salary
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => openExtraDialog(s)}>
+                          </DropdownMenuItem></Allow>
+                          <Allow any="payroll.advances"><DropdownMenuItem onClick={() => openExtraDialog(s)}>
                             <Sparkles className="mr-2 h-4 w-4" />
                             Extra Amount
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleToggleActive(s)}>
+                          </DropdownMenuItem></Allow>
+                          <Allow any="staff.update"><DropdownMenuItem onClick={() => handleToggleActive(s)}>
                             <Power className="mr-2 h-4 w-4" />
                             {s.is_active ? 'Disable' : 'Enable'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDelete(s.id)} className="text-red-600">
+                          </DropdownMenuItem></Allow>
+                          <Allow any="staff.delete"><DropdownMenuItem onClick={() => handleDelete(s.id)} className="text-red-600">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
-                          </DropdownMenuItem>
+                          </DropdownMenuItem></Allow>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -757,6 +767,8 @@ export default function StaffPage() {
           </DialogContent>
         </Dialog>
 
+        <StaffLoginDialog staff={loginStaff} onClose={() => setLoginStaff(null)} />
+
         <Dialog open={advanceStaff !== null} onOpenChange={(open) => { if (!open) setAdvanceStaff(null) }}>
           <DialogContent className="max-w-md">
             <DialogHeader><DialogTitle>Pay Advance Salary — {advanceStaff?.name}</DialogTitle></DialogHeader>
@@ -791,7 +803,7 @@ export default function StaffPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setAdvanceStaff(null)} disabled={advanceSaving}>Cancel</Button>
-              <Button onClick={handlePayAdvance} disabled={advanceSaving}>{advanceSaving ? 'Saving...' : 'Pay Advance'}</Button>
+              <Allow any="payroll.advances"><Button onClick={handlePayAdvance} disabled={advanceSaving}>{advanceSaving ? 'Saving...' : 'Pay Advance'}</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -858,7 +870,7 @@ export default function StaffPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setExtraStaff(null)} disabled={extraSaving}>Cancel</Button>
-              <Button onClick={handleSaveExtra} disabled={extraSaving}>{extraSaving ? 'Saving...' : 'Save'}</Button>
+              <Allow any="payroll.advances"><Button onClick={handleSaveExtra} disabled={extraSaving}>{extraSaving ? 'Saving...' : 'Save'}</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>

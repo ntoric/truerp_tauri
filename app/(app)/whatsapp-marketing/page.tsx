@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -267,14 +268,14 @@ export default function WhatsAppMarketingPage() {
             <h1 className="app-page-title">WhatsApp Marketing</h1>
           </div>
           <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-            <DialogTrigger asChild>
+            <Allow any="marketing.send"><DialogTrigger asChild>
               <Button><Plus className="mr-2 h-4 w-4" /> New Campaign</Button>
-            </DialogTrigger>
+            </DialogTrigger></Allow>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create WhatsApp Campaign</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleCreateCampaign} className="space-y-4">
+              <Allow any="marketing.send" disable><form onSubmit={handleCreateCampaign} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="campaign-name">Campaign Name *</Label>
                   <Input
@@ -386,7 +387,7 @@ export default function WhatsAppMarketingPage() {
                   {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
                   Create Campaign
                 </Button>
-              </form>
+              </form></Allow>
             </DialogContent>
           </Dialog>
         </div>
@@ -453,24 +454,24 @@ export default function WhatsAppMarketingPage() {
                               <MessageSquare className="h-4 w-4" />
                             </Button>
                             {(campaign.status === 'draft' || campaign.status === 'scheduled') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleSendCampaign(campaign.id)}
                                 disabled={sending}
                               >
                                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                              </Button>
+                              </Button></Allow>
                             )}
                             {(campaign.status === 'draft' || campaign.status === 'scheduled') && (
-                              <Button
+                              <Allow any="marketing.send"><Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteCampaign(campaign.id)}
                                 className="text-red-600 hover:text-red-700"
                               >
                                 <XCircle className="h-4 w-4" />
-                              </Button>
+                              </Button></Allow>
                             )}
                           </div>
                         </td>

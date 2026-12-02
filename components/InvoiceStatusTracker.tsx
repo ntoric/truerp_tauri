@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
@@ -102,9 +103,9 @@ export default function InvoiceStatusTracker({ invoiceId, currentStatus, onUpdat
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Reason for status change…" />
         </div>
       </div>
-      <Button type="button" size="sm" onClick={updateStatus} disabled={saving}>
+      <Allow any={['invoices.update', 'invoices.cancel']}><Button type="button" size="sm" onClick={updateStatus} disabled={saving}>
         {saving ? 'Saving…' : 'Save status'}
-      </Button>
+      </Button></Allow>
 
       {history.length > 0 && (
         <ol className="relative space-y-4 border-l border-gray-200 pl-4">

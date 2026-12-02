@@ -35,6 +35,8 @@ import BrandLoader from '@/components/BrandLoader'
 import WhatsAppGatewayCard from '@/components/developer-settings/WhatsAppGatewayCard'
 import AIProvidersCard from '@/components/developer-settings/AIProvidersCard'
 import OAuthClientsCard from '@/components/developer-settings/OAuthClientsCard'
+import ShopAppTab from '@/components/developer-settings/ShopAppTab'
+import AppDownloadsTab from '@/components/developer-settings/AppDownloadsTab'
 
 // -----------------------------------------------------------------------------
 // Data Migration types & config
@@ -505,7 +507,14 @@ interface MigrationJob {
 type IntegrationSection = 'email' | 'whatsapp' | 'sms' | 'ai'
 
 const INTEGRATION_SECTIONS: IntegrationSection[] = ['email', 'whatsapp', 'sms', 'ai']
-const DEVELOPER_TABS = ['general', 'integrations', 'oauth', 'migration', 'pages', 'maintenance']
+const DEVELOPER_TABS = ['general', 'integrations', 'oauth', 'migration', 'pages', 'maintenance', 'shop-app', 'app-downloads']
+
+// These load and save by themselves. Once opened they stay mounted, so switching
+// tabs keeps unsaved changes.
+const SELF_CONTAINED_TABS = [
+  { key: 'shop-app', label: 'Shop App', icon: Smartphone, Body: ShopAppTab },
+  { key: 'app-downloads', label: 'App Downloads', icon: Download, Body: AppDownloadsTab },
+]
 
 interface IntegrationStatus {
   configured: boolean
@@ -653,6 +662,13 @@ export default function DeveloperSettingsPage() {
   const { activeStore, canSwitchStores } = useStore()
   const { setPagesLocal, refresh: refreshPageFeatures } = usePageFeatures()
   const [activeTab, setActiveTab] = useState('general')
+  const [openedTabs, setOpenedTabs] = useState<string[]>([])
+  const selfContained = SELF_CONTAINED_TABS.some((t) => t.key === activeTab)
+
+  useEffect(() => {
+    setOpenedTabs((prev) => (prev.includes(activeTab) ? prev : [...prev, activeTab]))
+  }, [activeTab])
+
   const [settings, setSettings] = useState<DeveloperSettings>({
     id: '',
     user_id: '',
@@ -1159,8 +1175,8 @@ export default function DeveloperSettingsPage() {
                 Design Kit
               </Link>
             </Button>
-            {/* WhatsApp and AI sections have their own Save buttons. */}
-            {activeTab !== 'oauth' && !(activeTab === 'integrations' && (integrationSection === 'whatsapp' || integrationSection === 'ai')) && (
+            {/* Shop App, App Downloads, WhatsApp and AI have their own Save buttons. */}
+            {activeTab !== 'oauth' && !selfContained && !(activeTab === 'integrations' && (integrationSection === 'whatsapp' || integrationSection === 'ai')) && (
               <Button onClick={handleSave} disabled={saving}>
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 {activeTab === 'pages'
@@ -1181,7 +1197,7 @@ export default function DeveloperSettingsPage() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-3xl sm:grid-cols-4 xl:grid-cols-8 xl:rounded-full [&>button]:px-2">
             <TabsTrigger value="general" className="flex items-center gap-2">
               <Clock className="h-4 w-4" />
               General
@@ -1206,7 +1222,19 @@ export default function DeveloperSettingsPage() {
               <Database className="h-4 w-4" />
               Maintenance
             </TabsTrigger>
+            {SELF_CONTAINED_TABS.map(({ key, label, icon: Icon }) => (
+              <TabsTrigger key={key} value={key} className="flex items-center gap-2">
+                <Icon className="h-4 w-4" />
+                {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
+
+          {SELF_CONTAINED_TABS.map(({ key, Body }) => (
+            <TabsContent key={key} value={key} forceMount className="data-[state=inactive]:hidden">
+              {(activeTab === key || openedTabs.includes(key)) && <Body />}
+            </TabsContent>
+          ))}
 
           <TabsContent value="general">
             <Card>
@@ -1686,7 +1714,7 @@ export default function DeveloperSettingsPage() {
                   Pages &amp; Menus
                 </CardTitle>
                 <CardDescription>
-                  Disable a page to hide it from the side menu. Opening a disabled URL still shows a Coming Soon screen. Dashboard, core Settings tabs, and Developer Settings stay available. Settings &gt; Reminders and Settings &gt; CA Share can be enabled or disabled below.
+                  Disable a page to hide it from the side menu. Opening a disabled URL still shows a Coming Soon screen. Dashboard, core Settings tabs, and Developer Settings stay available. Settings &gt; Reminders, Settings &gt; CA Share and Chat Access can be enabled or disabled below. Disabling Chat Access also stops chats already linked to the store within 15 minutes; they work again when it is re-enabled.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">

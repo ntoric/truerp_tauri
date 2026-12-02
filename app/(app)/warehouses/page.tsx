@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -409,12 +410,12 @@ export default function WarehousesPage() {
               Export
             </Button>
             <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
-            <DialogTrigger asChild>
+            <Allow any="warehouses.manage"><DialogTrigger asChild>
               <Button className="gap-2">
                 <Plus className="h-4 w-4" />
                 Add Warehouse
               </Button>
-            </DialogTrigger>
+            </DialogTrigger></Allow>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add New Warehouse</DialogTitle>
@@ -532,9 +533,9 @@ export default function WarehousesPage() {
                   <Label htmlFor="is_default">Set as Default Warehouse</Label>
                 </div>
 
-                <Button onClick={handleCreateWarehouse} className="w-full" disabled={saving}>
+                <Allow any="warehouses.manage"><Button onClick={handleCreateWarehouse} className="w-full" disabled={saving}>
                   {saving ? 'Creating...' : 'Create Warehouse'}
-                </Button>
+                </Button></Allow>
               </div>
             </DialogContent>
           </Dialog>
@@ -545,15 +546,15 @@ export default function WarehousesPage() {
           {selectedWarehouses.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <span className="text-sm text-gray-600">{selectedWarehouses.size} selected</span>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
+              <Allow any="warehouses.manage"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('enable')}>
                 <Power className="mr-2 h-4 w-4" />
                 Enable
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
+              </Button></Allow>
+              <Allow any="warehouses.manage"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('disable')}>
                 <Power className="mr-2 h-4 w-4" />
                 Disable
-              </Button>
-              <Button
+              </Button></Allow>
+              <Allow any="warehouses.manage"><Button
                 variant="destructive"
                 size="sm"
                 onClick={handleBulkDelete}
@@ -561,7 +562,7 @@ export default function WarehousesPage() {
               >
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete{deletableSelectedCount > 0 ? ` (${deletableSelectedCount})` : ''}
-              </Button>
+              </Button></Allow>
             </div>
           )}
           <CardHeader className="pb-4">
@@ -670,18 +671,18 @@ export default function WarehousesPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleEditClick(warehouse)}>
+                            <Allow any="warehouses.manage"><DropdownMenuItem onClick={() => handleEditClick(warehouse)}>
                               <Edit className="mr-2 h-4 w-4" />
                               Edit
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                             {!warehouse.is_default && (
-                              <DropdownMenuItem
+                              <Allow any="warehouses.manage"><DropdownMenuItem
                                 onClick={() => handleDeleteWarehouse(warehouse.id)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -820,9 +821,9 @@ export default function WarehousesPage() {
                 <Label htmlFor="edit_is_default">Set as Default Warehouse</Label>
               </div>
 
-              <Button onClick={handleUpdateWarehouse} className="w-full" disabled={saving}>
+              <Allow any="warehouses.manage"><Button onClick={handleUpdateWarehouse} className="w-full" disabled={saving}>
                 {saving ? 'Updating...' : 'Update Warehouse'}
-              </Button>
+              </Button></Allow>
             </div>
           </DialogContent>
         </Dialog>

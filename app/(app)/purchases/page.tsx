@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -168,7 +169,7 @@ export default function PurchasesPage() {
       <div className="space-y-3">
         <div className="app-page-subheader">
           <h1 className="app-page-title">Purchases</h1>
-          <Button><Plus className="mr-2 h-4 w-4" /> New Purchase Order</Button>
+          <Allow any="purchases.create"><Button><Plus className="mr-2 h-4 w-4" /> New Purchase Order</Button></Allow>
         </div>
 
         <Tabs defaultValue="orders">
@@ -200,21 +201,21 @@ export default function PurchasesPage() {
                             </DropdownMenuItem>
                             {o.status === 'draft' && (
                               <>
-                                <DropdownMenuItem onClick={() => router.push(`/purchase-orders/${o.id}/edit`)}>
+                                <Allow any="purchases.update"><DropdownMenuItem onClick={() => router.push(`/purchase-orders/${o.id}/edit`)}>
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleSubmitOrder(o.id)}>
+                                </DropdownMenuItem></Allow>
+                                <Allow any={['purchases.create', 'purchases.update']}><DropdownMenuItem onClick={() => handleSubmitOrder(o.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Submit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
+                                </DropdownMenuItem></Allow>
+                                <Allow any="purchases.delete"><DropdownMenuItem
                                   onClick={() => handleDeleteOrder(o.id)}
                                   className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
                                   Delete
-                                </DropdownMenuItem>
+                                </DropdownMenuItem></Allow>
                               </>
                             )}
                           </DropdownMenuContent>
@@ -262,10 +263,10 @@ export default function PurchasesPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleSubmitReceipt(r.id)}>
+                              <Allow any={['purchases.create', 'purchases.update']}><DropdownMenuItem onClick={() => handleSubmitReceipt(r.id)}>
                                 <CheckCircle className="mr-2 h-4 w-4" />
                                 Submit
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         ) : (
@@ -320,19 +321,19 @@ export default function PurchasesPage() {
                                 View
                               </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
+                            <Allow any="purchases.update"><DropdownMenuItem asChild>
                               <Link href={`/purchase-invoices/create?id=${b.id}`} className="flex items-center">
                                 <Edit className="mr-2 h-4 w-4" />
                                 Edit
                               </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
+                            </DropdownMenuItem></Allow>
+                            <Allow any="purchases.delete"><DropdownMenuItem
                               onClick={() => handleDeleteBill(b.id)}
                               className="text-red-600"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
                               Delete
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>

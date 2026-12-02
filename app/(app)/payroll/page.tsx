@@ -1,5 +1,6 @@
 'use client'
 
+import Allow from '@/components/Allow'
 import { useEffect, useState } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
@@ -749,7 +750,7 @@ export default function PayrollPage() {
             <Button variant="outline" onClick={handleExport} disabled={loading || filteredPayrolls.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
-            <Button onClick={() => { resetForm(); setIsDialogOpen(true) }}><Plus className="mr-2 h-4 w-4" /> Make Payment</Button>
+            <Allow any="payroll.run"><Button onClick={() => { resetForm(); setIsDialogOpen(true) }}><Plus className="mr-2 h-4 w-4" /> Make Payment</Button></Allow>
           </PageHeaderActions>
         </div>
 
@@ -832,18 +833,18 @@ export default function PayrollPage() {
               {selectedPayrolls.size > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm text-gray-600">{selectedPayrolls.size} selected</span>
-                  <Button variant="outline" size="sm" onClick={() => handleBulkStatus('paid')}>
+                  <Allow any="payroll.run"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('paid')}>
                     <Power className="mr-2 h-4 w-4" /> Mark Paid
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => handleBulkStatus('pending')}>
+                  </Button></Allow>
+                  <Allow any="payroll.run"><Button variant="outline" size="sm" onClick={() => handleBulkStatus('pending')}>
                     <Power className="mr-2 h-4 w-4" /> Mark Pending
-                  </Button>
+                  </Button></Allow>
                   <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" /> Export
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                  <Allow any="payroll.run"><Button variant="destructive" size="sm" onClick={handleBulkDelete}>
                     <Trash2 className="mr-2 h-4 w-4" /> Delete
-                  </Button>
+                  </Button></Allow>
                 </div>
               )}
             </div>
@@ -932,25 +933,25 @@ export default function PayrollPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {p.status !== 'cancelled' && payrollRemaining(p) > 0 && (
-                              <DropdownMenuItem onClick={() => openPayDialog(p)}>
+                              <Allow any="payroll.run"><DropdownMenuItem onClick={() => openPayDialog(p)}>
                                 <Wallet className="mr-2 h-4 w-4" />
                                 Record Payment
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             )}
                             <DropdownMenuItem onClick={() => openPaymentHistory(p)}>
                               <History className="mr-2 h-4 w-4" />
                               Payment History
                             </DropdownMenuItem>
                             {p.status !== 'cancelled' && (
-                              <DropdownMenuItem onClick={() => handleEdit(p)}>
+                              <Allow any="payroll.run"><DropdownMenuItem onClick={() => handleEdit(p)}>
                                 <Pencil className="mr-2 h-4 w-4" />
                                 Edit
-                              </DropdownMenuItem>
+                              </DropdownMenuItem></Allow>
                             )}
-                            <DropdownMenuItem onClick={() => handleDelete(p.id)} className="text-red-600">
+                            <Allow any="payroll.run"><DropdownMenuItem onClick={() => handleDelete(p.id)} className="text-red-600">
                               <Trash2 className="mr-2 h-4 w-4" />
                               Delete
-                            </DropdownMenuItem>
+                            </DropdownMenuItem></Allow>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -1216,12 +1217,12 @@ export default function PayrollPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-              <Button
+              <Allow any="payroll.run"><Button
                 onClick={handleSubmit}
                 disabled={formData.payment_type === 'all_due' && (dueLoading || !formData.staff_id)}
               >
                 {formData.payment_type === 'later' ? 'Save as Pending' : 'Process Payment'}
-              </Button>
+              </Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1345,7 +1346,7 @@ export default function PayrollPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleUpdate}>Update</Button>
+              <Allow any="payroll.run"><Button onClick={handleUpdate}>Update</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1446,7 +1447,7 @@ export default function PayrollPage() {
             )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsPayDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleRecordPayment}>Record Payment</Button>
+              <Allow any="payroll.run"><Button onClick={handleRecordPayment}>Record Payment</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1506,14 +1507,14 @@ export default function PayrollPage() {
                           <TableCell className="whitespace-nowrap text-sm text-gray-700">{payment.reference || '—'}</TableCell>
                           <TableCell className="text-right">
                             {historyPayroll.status !== 'cancelled' && (
-                              <Button
+                              <Allow any="payroll.run"><Button
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 w-8 p-0 text-red-600"
                                 onClick={() => handleDeletePayment(payment.id)}
                               >
                                 <Trash2 className="h-4 w-4" />
-                              </Button>
+                              </Button></Allow>
                             )}
                           </TableCell>
                         </TableRow>
@@ -1526,14 +1527,14 @@ export default function PayrollPage() {
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsHistoryOpen(false)}>Close</Button>
               {historyPayroll && historyPayroll.status !== 'cancelled' && (
-                <Button variant="destructive" onClick={handleCancelPayroll}>
+                <Allow any="payroll.run"><Button variant="destructive" onClick={handleCancelPayroll}>
                   Cancel Payroll
-                </Button>
+                </Button></Allow>
               )}
               {historyPayroll && historyPayroll.status !== 'cancelled' && payrollRemaining(historyPayroll) > 0 && (
-                <Button onClick={() => { setIsHistoryOpen(false); openPayDialog(historyPayroll) }}>
+                <Allow any="payroll.run"><Button onClick={() => { setIsHistoryOpen(false); openPayDialog(historyPayroll) }}>
                   Record Payment
-                </Button>
+                </Button></Allow>
               )}
             </DialogFooter>
           </DialogContent>
@@ -1549,7 +1550,7 @@ export default function PayrollPage() {
             </p>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsBulkStatusConfirmOpen(false)}>Cancel</Button>
-              <Button onClick={confirmBulkStatus}>Confirm</Button>
+              <Allow any="payroll.run"><Button onClick={confirmBulkStatus}>Confirm</Button></Allow>
             </DialogFooter>
           </DialogContent>
         </Dialog>
