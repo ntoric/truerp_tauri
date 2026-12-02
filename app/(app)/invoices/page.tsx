@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { formatPaymentMethod, formatPaymentSplitsLabel } from '@/lib/paymentSplits'
+import { PAYMENT_METHODS, formatPaymentMethod, formatPaymentSplitsLabel } from '@/lib/paymentSplits'
 import { accountingExportDateStamp, downloadBlob, downloadCsv } from '@/lib/accountingExport'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import {
@@ -138,6 +138,7 @@ export default function InvoicesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filter, setFilter] = useState('')
   const [partyId, setPartyId] = useState('')
+  const [paymentMode, setPaymentMode] = useState('')
   const [partyOptions, setPartyOptions] = useState<SearchableSelectOption[]>([])
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -160,11 +161,11 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     fetchInvoices()
-  }, [filter, partyId, dateFrom, dateTo, debouncedSearch, sortKey, sortDir, page])
+  }, [filter, partyId, paymentMode, dateFrom, dateTo, debouncedSearch, sortKey, sortDir, page])
 
   useEffect(() => {
     fetchStats()
-  }, [filter, partyId, dateFrom, dateTo])
+  }, [filter, partyId, paymentMode, dateFrom, dateTo])
 
   // Party list for the "filter by party" dropdown.
   useEffect(() => {
@@ -216,6 +217,7 @@ export default function InvoicesPage() {
     const params = new URLSearchParams()
     if (filter) params.append('status', filter)
     if (partyId) params.append('party_id', partyId)
+    if (paymentMode) params.append('payment_mode', paymentMode)
     if (dateFrom) params.append('from', dateFrom)
     if (dateTo) params.append('to', dateTo)
     if (debouncedSearch) params.append('search', debouncedSearch)
@@ -254,6 +256,7 @@ export default function InvoicesPage() {
       const params = new URLSearchParams()
       if (filter) params.append('status', filter)
       if (partyId) params.append('party_id', partyId)
+      if (paymentMode) params.append('payment_mode', paymentMode)
       if (dateFrom) params.append('from', dateFrom)
       if (dateTo) params.append('to', dateTo)
       if (params.toString()) url += `?${params.toString()}`
@@ -652,6 +655,17 @@ export default function InvoicesPage() {
                 clearable
                 className="h-10 w-56"
               />
+              <select
+                value={paymentMode}
+                onChange={(e) => { setPaymentMode(e.target.value); resetPageAndSelection() }}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                aria-label="Filter by payment method"
+              >
+                <option value="">All Payment Methods</option>
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
               <Input
                 type="date"
                 className="h-10 w-auto"

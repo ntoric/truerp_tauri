@@ -12,6 +12,8 @@ export const TOGGLEABLE_PAGES: ToggleablePage[] = [
   { key: '/products', label: 'Products', group: 'Inventory' },
   { key: '/inventory', label: 'Stock', group: 'Inventory' },
   { key: '/inventory/movements', label: 'Stock Movement', group: 'Inventory' },
+  { key: '/inventory/expired', label: 'Expired Stock', group: 'Inventory' },
+  { key: '/inventory/consumption', label: 'Stock Consumption', group: 'Inventory' },
   { key: '/warehouses', label: 'Warehouses', group: 'Core' },
   { key: '/purchase-invoices', label: 'Purchase Invoices', group: 'Purchases' },
   { key: '/purchase-returns', label: 'Purchase Return', group: 'Purchases' },

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ExternalLink, Loader2, Pencil, Plus, Save, Trash2 } from 'lucide-react'
+import { ExternalLink, FlaskConical, Loader2, Pencil, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
 import { apiFetch } from '@/hooks/useAuth'
 import BrandLoader from '@/components/BrandLoader'
 import { StatusBadge } from '@/components/ui/badge'
@@ -24,13 +24,33 @@ interface PageSettings {
   unavailable_message: string
 }
 
+interface UpdateSettings {
+  update_check_enabled: boolean
+  update_check_url: string
+  update_min_version: string
+}
+
+interface OfferedUpdate {
+  version: string
+  download_url: string
+  release_notes: string
+  min_version?: string
+}
+
+const MANIFEST_EXAMPLE = `{
+  "version": "1.4.0+12",
+  "download_url": "https://cdn.example.com/truerp-1.4.0.apk",
+  "release_notes": "Faster billing and bug fixes",
+  "min_version": "1.2.0"
+}`
+
 interface Release extends PublicRelease {
   is_published: boolean
   updated_at: string
 }
 
 interface AdminDownloads {
-  settings: PageSettings
+  settings: PageSettings & Partial<UpdateSettings>
   releases: Release[]
   live_ids: string[]
 }
@@ -74,6 +94,9 @@ export default function AppDownloadsTab() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [draftError, setDraftError] = useState('')
   const [removing, setRemoving] = useState<Release | null>(null)
+  const [update, setUpdate] = useState<UpdateSettings | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [testResult, setTestResult] = useState<Record<string, OfferedUpdate | null> | null>(null)
 
   const request = async (path: string, init?: RequestInit) => {
     const res = await apiFetch(`/admin/downloads${path}`, init)
@@ -86,7 +109,14 @@ export default function AppDownloadsTab() {
   const load = () => {
     setFailed(false)
     request('')
-      .then((d) => setSettings(d.settings))
+      .then((d) => {
+        setSettings(d.settings)
+        setUpdate({
+          update_check_enabled: !!d.settings.update_check_enabled,
+          update_check_url: d.settings.update_check_url ?? '',
+          update_min_version: d.settings.update_min_version ?? '',
+        })
+      })
       .catch(() => setFailed(true))
   }
 
@@ -112,6 +142,47 @@ export default function AppDownloadsTab() {
   const saveSettings = async () => {
     const next = await run('/settings', 'PUT', settings, 'Downloads page settings saved')
     if (next) setSettings(next.settings)
+  }
+
+  const updateProblem = (u: UpdateSettings): string | null => {
+    const link = u.update_check_url.trim()
+    if (link && !/^https:\/\/[^/\s]+/i.test(link)) return 'The update URL must be a full https:// address'
+    const min = u.update_min_version.trim()
+    if (min && !VERSION_RE.test(min)) return 'Enter the minimum version like 1.2.0 or 1.2.0+5'
+    return null
+  }
+
+  const saveUpdate = async () => {
+    if (!update) return
+    const issue = updateProblem(update)
+    if (issue) return notifyError(issue)
+    const next = await run('/update-check', 'PUT', update, 'App update settings saved')
+    if (next) {
+      setUpdate({
+        update_check_enabled: !!next.settings.update_check_enabled,
+        update_check_url: next.settings.update_check_url ?? '',
+        update_min_version: next.settings.update_min_version ?? '',
+      })
+    }
+  }
+
+  // Doesn't touch `data`: the test endpoint answers with results, not the page.
+  const testUpdate = async () => {
+    if (!update) return
+    const issue = updateProblem(update)
+    if (issue) return notifyError(issue)
+    setTesting(true)
+    setTestResult(null)
+    try {
+      const res = await apiFetch('/admin/downloads/update-check/test', { method: 'POST', body: JSON.stringify(update) })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.error || 'The update check failed')
+      setTestResult(body.results ?? {})
+    } catch (e: unknown) {
+      notifyError(e instanceof Error ? e.message : 'The update check failed')
+    } finally {
+      setTesting(false)
+    }
   }
 
   const saveDraft = async () => {
@@ -140,7 +211,7 @@ export default function AppDownloadsTab() {
     )
   }
 
-  if (!data || !settings) {
+  if (!data || !settings || !update) {
     return (
       <div className="flex justify-center py-20">
         <BrandLoader />
@@ -217,6 +288,100 @@ export default function AppDownloadsTab() {
               onChange={(e) => setSettings({ ...settings, unavailable_message: e.target.value })}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Smartphone className="h-4 w-4" /> Mobile app updates
+            </CardTitle>
+            <CardDescription>
+              The TruERP mobile app checks for a newer version when it opens and shows a popup with a download button.
+              Store builds (Play Store, App Store) don&apos;t include this check.
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={testUpdate} disabled={busy || testing}>
+              {testing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FlaskConical className="mr-2 h-4 w-4" />}
+              Test
+            </Button>
+            <Button size="sm" onClick={saveUpdate} disabled={busy}>
+              <Save className="mr-2 h-4 w-4" /> Save
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="upd-enabled">Check for updates</Label>
+              <p className="text-sm text-muted-foreground">When off, the app never offers an update.</p>
+            </div>
+            <Switch
+              id="upd-enabled"
+              checked={update.update_check_enabled}
+              onCheckedChange={(v) => setUpdate({ ...update, update_check_enabled: v })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="upd-url">Update check URL (optional)</Label>
+            <Input
+              id="upd-url"
+              inputMode="url"
+              maxLength={2000}
+              placeholder="https://cdn.example.com/truerp/latest.json"
+              value={update.update_check_url}
+              onChange={(e) => setUpdate({ ...update, update_check_url: e.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              A JSON file like the example below. You can also use one entry per platform:{' '}
+              <code>{'{"android": {…}, "ios": {…}}'}</code>. Leave it empty to offer the newest published TruERP release
+              from the list below.
+            </p>
+            <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">{MANIFEST_EXAMPLE}</pre>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="upd-min">Minimum supported version (optional)</Label>
+            <Input
+              id="upd-min"
+              placeholder="1.2.0"
+              maxLength={40}
+              value={update.update_min_version}
+              onChange={(e) => setUpdate({ ...update, update_min_version: e.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Older versions must update: the popup can&apos;t be dismissed. A <code>min_version</code> in the file can
+              raise this, but not lower it.
+            </p>
+          </div>
+          {testResult && (
+            <div className="space-y-1 rounded-md border p-3 text-sm">
+              <p className="font-medium">The app would be offered:</p>
+              {(['android', 'ios'] as const).map((p) => {
+                const r = testResult[p]
+                return (
+                  <p key={p} className="text-muted-foreground">
+                    <span className="font-medium text-foreground">{p === 'android' ? 'Android' : 'iOS'}:</span>{' '}
+                    {r ? (
+                      <>
+                        version {r.version}
+                        {r.min_version ? ` (required below ${r.min_version})` : ''} —{' '}
+                        <a href={r.download_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                          download link
+                        </a>
+                      </>
+                    ) : (
+                      'nothing'
+                    )}
+                  </p>
+                )
+              })}
+              {!update.update_check_enabled && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">Checks are switched off, so the app sees none of this yet.</p>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

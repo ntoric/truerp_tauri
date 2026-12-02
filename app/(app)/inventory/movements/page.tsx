@@ -123,6 +123,7 @@ const TRANSACTION_TYPES: { value: string; label: string }[] = [
   { value: 'opening', label: 'Opening Stock' },
   { value: 'adjustment', label: 'Adjustment' },
   { value: 'transfer', label: 'Transfer' },
+  { value: 'consumption', label: 'Consumption' },
   { value: 'untracked', label: 'Untracked Stock' },
 ]
 
@@ -134,6 +135,7 @@ const TYPE_BADGE: Record<string, string> = {
   opening: 'bg-slate-50 text-slate-700 border-slate-200',
   adjustment: 'bg-violet-50 text-violet-700 border-violet-200',
   transfer: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  consumption: 'bg-rose-50 text-rose-700 border-rose-200',
   untracked: 'bg-gray-50 text-gray-600 border-gray-200',
 }
 

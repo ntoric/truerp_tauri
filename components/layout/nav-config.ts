@@ -54,6 +54,8 @@ import {
   ShoppingCartSimple,
   ListChecks,
   ArrowsLeftRight,
+  HourglassMedium,
+  Flask,
   Crown,
   CreditCard,
 } from '@phosphor-icons/react'
@@ -133,6 +135,8 @@ export const navItems: NavItem[] = [
       { name: 'Product Categories', href: '/categories', icon: Tag },
       { name: 'Stock', href: '/inventory', icon: Warehouse },
       { name: 'Stock Movement', href: '/inventory/movements', icon: ArrowsLeftRight },
+      { name: 'Expired Stock', href: '/inventory/expired', icon: HourglassMedium },
+      { name: 'Stock Consumption', href: '/inventory/consumption', icon: Flask },
     ],
   },
   { name: 'Warehouses', href: '/warehouses', icon: Buildings, accent: '#64748b' },

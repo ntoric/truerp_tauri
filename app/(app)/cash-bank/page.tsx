@@ -15,6 +15,14 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { accountingExportDateStamp, downloadCsv } from '@/lib/accountingExport'
 import { notifyError, notifySuccess } from '@/lib/notify'
@@ -168,7 +176,7 @@ export default function CashBankPage() {
   const [showTransfer, setShowTransfer] = useState(false)
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [filterUnlinked, setFilterUnlinked] = useState(false)
-  const [filterType, setFilterType] = useState('all')
+  const [filterTypes, setFilterTypes] = useState<string[]>([])
   const [filterAccount, setFilterAccount] = useState('all')
   const [period, setPeriod] = useState<CashBankPeriod>('all')
   const [startDate, setStartDate] = useState('')
@@ -211,17 +219,17 @@ export default function CashBankPage() {
     if (!authLoading && user) {
       fetchTransactions()
     }
-  }, [authLoading, user, filterUnlinked, filterType, filterAccount, startDate, endDate, page])
+  }, [authLoading, user, filterUnlinked, filterTypes, filterAccount, startDate, endDate, page])
 
   useEffect(() => {
     setPage(1)
-  }, [filterUnlinked, filterType, filterAccount, startDate, endDate])
+  }, [filterUnlinked, filterTypes, filterAccount, startDate, endDate])
 
   // Open the Transactions tab showing only this account's movements, clearing
   // other filters so nothing (e.g. "Unlinked only") hides its rows.
   const openAccountTransactions = (accountId: string) => {
     setFilterUnlinked(false)
-    setFilterType('all')
+    setFilterTypes([])
     setFilterAccount(accountId)
     setActiveTab('transactions')
   }
@@ -236,7 +244,7 @@ export default function CashBankPage() {
   const buildTransactionParams = (targetPage: number, perPage: number) => {
     const params = new URLSearchParams()
     params.append('unlinked', String(filterUnlinked))
-    if (filterType !== 'all') params.append('transaction_type', filterType)
+    if (filterTypes.length > 0) params.append('transaction_type', filterTypes.join(','))
     if (filterAccount !== 'all') params.append('account_id', filterAccount)
     if (startDate) params.append('start_date', startDate)
     if (endDate) params.append('end_date', endDate)
@@ -591,6 +599,13 @@ export default function CashBankPage() {
   const periodActive = startDate !== '' || endDate !== ''
   const netChangeInPeriod = (summary?.cash_net_change || 0) + (summary?.bank_net_change || 0)
   const formatSigned = (v: number) => `${v > 0 ? '+' : ''}${formatCurrency(v)}`
+
+  const typeFilterLabel =
+    filterTypes.length === 0
+      ? 'All Types'
+      : filterTypes.length === 1
+        ? TRANSACTION_TYPE_OPTIONS.find((o) => o.value === filterTypes[0])?.label ?? filterTypes[0]
+        : `${filterTypes.length} types`
 
   const getTransactionTypeBadge = (type: string) => {
     const variants: Record<string, string> = {
@@ -1087,19 +1102,35 @@ export default function CashBankPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Select value={filterType} onValueChange={setFilterType}>
-                    <SelectTrigger className="w-full sm:w-[150px]">
-                      <SelectValue placeholder="Type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Types</SelectItem>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="w-full justify-between font-normal sm:w-[170px]">
+                        <span className="truncate">{typeFilterLabel}</span>
+                        <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
                       {TRANSACTION_TYPE_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
+                        <DropdownMenuCheckboxItem
+                          key={opt.value}
+                          checked={filterTypes.includes(opt.value)}
+                          // Keep the menu open so several types can be ticked in a row.
+                          onSelect={(e) => e.preventDefault()}
+                          onCheckedChange={(checked) =>
+                            setFilterTypes((prev) =>
+                              checked ? [...prev, opt.value] : prev.filter((v) => v !== opt.value)
+                            )
+                          }
+                        >
                           {opt.label}
-                        </SelectItem>
+                        </DropdownMenuCheckboxItem>
                       ))}
-                    </SelectContent>
-                  </Select>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem disabled={filterTypes.length === 0} onSelect={() => setFilterTypes([])}>
+                        Clear (All Types)
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <Button
                     variant={filterUnlinked ? 'default' : 'outline'}
                     size="sm"
