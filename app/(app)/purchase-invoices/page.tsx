@@ -23,7 +23,7 @@ import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/s
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { accountingExportDateStamp, downloadBlob, downloadCsv, rowsToCsv } from '@/lib/accountingExport'
 import { runWithExportProgress } from '@/lib/exportProgress'
-import { Plus, Search, Download, MoreVertical, Edit, X, Trash2, Printer, Eye, Loader2, Package, BarChart3, ChevronUp, ChevronDown, ExternalLink, FileText } from 'lucide-react'
+import { Plus, Search, Download, MoreVertical, Edit, X, Ban, Trash2, Printer, Eye, Loader2, Package, BarChart3, ChevronUp, ChevronDown, ExternalLink, FileText } from 'lucide-react'
 import BulkCreateProductsDialog from '@/components/BulkCreateProductsDialog'
 import JSZip from 'jszip'
 import { notifyError, notifySuccess } from '@/lib/notify'
@@ -38,6 +38,7 @@ import {
 import { printBarcodeLabels, type BarcodeLabelsPayload } from '@/lib/barcodeLabelPrint'
 import { DEFAULT_PAGE_SIZE } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
+import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
 import PaginationControls from '@/components/ui/pagination-controls'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import {
@@ -75,6 +76,7 @@ interface PurchaseBill {
   party: { name: string }
   total_amount: number
   status: string
+  cancel_reason?: string
   stock_status?: string
   bill_date: string
   due_date?: string
@@ -103,6 +105,7 @@ interface PurchaseBillListResponse {
 
 export default function PurchaseInvoicesPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
+  const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
   const canMigrate = isSuperAdmin(user?.role)
   const canDelete = can(user, 'purchases.delete')
@@ -330,6 +333,32 @@ export default function PurchaseInvoicesPage() {
       }
     } catch (err) {
       console.error(err)
+    }
+  }
+
+  const handleCancelBill = async (bill: PurchaseBill) => {
+    const reason = await requestCancelReason({
+      title: `Cancel purchase invoice ${bill.bill_number}?`,
+      description: 'The bill stays on record but stops counting: its stock is reversed, linked payments are cancelled and the amount comes off the vendor balance. This cannot be undone.',
+      confirmLabel: 'Cancel invoice',
+    })
+    if (!reason) return
+    try {
+      const res = await apiFetch(`/purchase/bills/${bill.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        notifySuccess('Purchase invoice cancelled')
+        fetchBills()
+        fetchStats()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel purchase invoice')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel purchase invoice')
     }
   }
 
@@ -820,6 +849,7 @@ export default function PurchaseInvoicesPage() {
                 <option value="paid">Paid</option>
                 <option value="unpaid">Unpaid</option>
                 <option value="partial">Partial</option>
+                <option value="cancelled">Cancelled</option>
               </select>
               <SearchableSelect
                 value={partyId}
@@ -947,7 +977,11 @@ export default function PurchaseInvoicesPage() {
                         <td className="py-3 text-gray-600">{bill.party?.name || 'N/A'}</td>
                         <td className="py-3 text-gray-500">{getDueIn(bill.due_date)}</td>
                         <td className="py-3 font-medium text-gray-900">{formatCurrency(bill.total_amount)}</td>
-                        <td className="py-3">{getStatusBadge(bill.status)}</td>
+                        <td className="py-3">
+                          <span title={bill.status === 'cancelled' ? bill.cancel_reason || undefined : undefined}>
+                            {getStatusBadge(bill.status)}
+                          </span>
+                        </td>
                         <td className="py-3">{getStockStatusBadge(bill.stock_status)}</td>
                         <td className="py-3">
                           <DropdownMenu>
@@ -963,12 +997,14 @@ export default function PurchaseInvoicesPage() {
                                   View
                                 </Link>
                               </DropdownMenuItem>
-                              <Allow any="purchases.update"><DropdownMenuItem asChild>
-                                <Link href={`/purchase-invoices/create?id=${bill.id}`} className="flex items-center">
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit
-                                </Link>
-                              </DropdownMenuItem></Allow>
+                              {bill.status !== 'cancelled' && (
+                                <Allow any="purchases.update"><DropdownMenuItem asChild>
+                                  <Link href={`/purchase-invoices/create?id=${bill.id}`} className="flex items-center">
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit
+                                  </Link>
+                                </DropdownMenuItem></Allow>
+                              )}
                               <DropdownMenuItem
                                 onClick={() =>
                                   setPrintTarget({ documentType: 'purchase_bill', documentId: bill.id, documentNumber: bill.bill_number })
@@ -991,10 +1027,19 @@ export default function PurchaseInvoicesPage() {
                                   Open Source
                                 </DropdownMenuItem>
                               )}
-                              {bill.status !== 'paid' && (
+                              {bill.status !== 'paid' && bill.status !== 'cancelled' && (
                                 <Allow any="purchases.update"><DropdownMenuItem onClick={() => handleMarkPaid(bill.id)}>
                                   <X className="mr-2 h-4 w-4" />
                                   Mark as Paid
+                                </DropdownMenuItem></Allow>
+                              )}
+                              {bill.status !== 'cancelled' && (
+                                <Allow any="purchases.cancel"><DropdownMenuItem
+                                  onClick={() => handleCancelBill(bill)}
+                                  className="text-red-600"
+                                >
+                                  <Ban className="mr-2 h-4 w-4" />
+                                  Cancel Invoice
                                 </DropdownMenuItem></Allow>
                               )}
                               <Allow any="purchases.delete"><DropdownMenuItem
@@ -1194,6 +1239,7 @@ export default function PurchaseInvoicesPage() {
       />
 
       {confirmDialog}
+      {cancelReasonDialog}
       <PrintInvoiceDialog target={printTarget} onClose={() => setPrintTarget(null)} />
     </DashboardLayout>
   )

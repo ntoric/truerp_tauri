@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { ArrowLeft, Download, Edit, Loader2, ExternalLink, FileText, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Ban, Download, Edit, Loader2, ExternalLink, FileText, AlertCircle } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
-import { notifyError } from '@/lib/notify'
+import { notifyError, notifySuccess } from '@/lib/notify'
+import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
 import { downloadPurchaseBillPdf } from '@/lib/printDocument'
 import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/additionalCharges'
 import BrandLoader from '@/components/BrandLoader'
@@ -44,6 +45,9 @@ interface PurchaseBill {
   bill_date: string
   due_date?: string
   status: string
+  cancel_reason?: string
+  cancelled_at?: string
+  cancelled_by?: string
   stock_status?: string
   sub_total: number
   tax_total: number
@@ -68,6 +72,7 @@ function PurchaseBillViewContent() {
   const [downloading, setDownloading] = useState(false)
   const [invoiceLoading, setInvoiceLoading] = useState(false)
   const [invoiceError, setInvoiceError] = useState<string | null>(null)
+  const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
 
   useEffect(() => {
     if (id) fetchBill()
@@ -106,6 +111,32 @@ function PurchaseBillViewContent() {
       setInvoiceError('Failed to check for invoice file.')
     } finally {
       setInvoiceLoading(false)
+    }
+  }
+
+  const handleCancelBill = async () => {
+    if (!bill) return
+    const reason = await requestCancelReason({
+      title: `Cancel purchase invoice ${bill.bill_number}?`,
+      description: 'The bill stays on record but stops counting: its stock is reversed, linked payments are cancelled and the amount comes off the vendor balance. This cannot be undone.',
+      confirmLabel: 'Cancel invoice',
+    })
+    if (!reason) return
+    try {
+      const res = await apiFetch(`/purchase/bills/${bill.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        notifySuccess('Purchase invoice cancelled')
+        await fetchBill()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel purchase invoice')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel purchase invoice')
     }
   }
 
@@ -151,6 +182,8 @@ function PurchaseBillViewContent() {
     return <StatusBadge status={status}>Stock: {status}</StatusBadge>
   }
 
+  const isCancelled = bill.status === 'cancelled'
+
   return (
     <DashboardLayout>
       <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -159,11 +192,20 @@ function PurchaseBillViewContent() {
             <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Allow any="purchases.update"><Link href={`/purchase-invoices/create?id=${bill.id}`}>
-              <Button variant="outline">
-                <Edit className="mr-2 h-4 w-4" /> Edit
-              </Button>
-            </Link></Allow>
+            {!isCancelled && (
+              <Allow any="purchases.update"><Link href={`/purchase-invoices/create?id=${bill.id}`}>
+                <Button variant="outline">
+                  <Edit className="mr-2 h-4 w-4" /> Edit
+                </Button>
+              </Link></Allow>
+            )}
+            {!isCancelled && (
+              <Allow any="purchases.cancel">
+                <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => void handleCancelBill()}>
+                  <Ban className="mr-2 h-4 w-4" /> Cancel Invoice
+                </Button>
+              </Allow>
+            )}
             <Button variant="outline" onClick={() => void handleDownloadPdf()} disabled={downloading}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -174,6 +216,21 @@ function PurchaseBillViewContent() {
             </Button>
           </div>
         </div>
+
+        {isCancelled && (
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <Ban className="mt-0.5 h-4 w-4 flex-shrink-0" />
+            <div>
+              <p className="font-medium">This purchase invoice is cancelled</p>
+              <p className="mt-0.5">
+                {bill.cancel_reason ? `Reason: ${bill.cancel_reason}` : 'No reason recorded.'}
+                {bill.cancelled_by ? ` · By ${bill.cancelled_by}` : ''}
+                {bill.cancelled_at ? ` · ${formatDate(bill.cancelled_at)}` : ''}
+              </p>
+              <p className="mt-0.5 text-red-700">It no longer counts toward stock, payables or reports.</p>
+            </div>
+          </div>
+        )}
 
         <Card className="border shadow-sm">
           <CardContent className="space-y-6 p-6 sm:p-8">
@@ -360,6 +417,7 @@ function PurchaseBillViewContent() {
           </CardContent>
         </Card>
       </div>
+      {cancelReasonDialog}
     </DashboardLayout>
   )
 }
