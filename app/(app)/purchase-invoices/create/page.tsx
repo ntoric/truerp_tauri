@@ -1342,7 +1342,13 @@ export default function CreatePurchaseInvoicePage() {
       return
     }
     if ('amount' in patch) setAmountPaidEdited(true)
-    setPaymentSplits((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+    setPaymentSplits((prev) => prev.map((row, i) => {
+      if (i !== index) return row
+      // A new method must not inherit the old method's account (e.g. a
+      // UPI → Cash edit keeping the UPI bank).
+      const modeChanged = patch.mode !== undefined && patch.mode !== row.mode && !('bank_account_id' in patch)
+      return { ...row, ...patch, ...(modeChanged ? { bank_account_id: null } : {}) }
+    }))
   }
 
   const addPaymentSplit = () => {

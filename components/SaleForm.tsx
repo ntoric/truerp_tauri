@@ -1221,7 +1221,13 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       return
     }
     if (patch.amount !== undefined) setAmountPaidEdited(true)
-    setPaymentSplits((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+    setPaymentSplits((prev) => prev.map((row, i) => {
+      if (i !== index) return row
+      // A new method must not inherit the old method's account: an edited
+      // UPI → Cash line would otherwise keep the UPI bank and post cash there.
+      const modeChanged = patch.mode !== undefined && patch.mode !== row.mode && !('bank_account_id' in patch)
+      return { ...row, ...patch, ...(modeChanged ? { bank_account_id: null } : {}) }
+    }))
   }
 
   const addPaymentSplit = () => {
