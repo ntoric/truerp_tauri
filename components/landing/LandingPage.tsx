@@ -15,6 +15,7 @@ import {
   MOBILE_APP,
   PAYMENT_MODES,
   PLANS,
+  SHOW_PRICING,
   PLATFORM,
   STEPS,
   SUPPORT_CHANNELS,
@@ -328,7 +329,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Pricing (gr-price) ── */}
+        {/* ── Pricing (gr-price) — hidden via SHOW_PRICING ── */}
+        {SHOW_PRICING && (
         <section id="pricing" className="lp-section">
           <div className="lp-container">
             <SectionHead
@@ -382,6 +384,7 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ── FAQ ── */}
         <section id="faq" className="lp-container" style={{ paddingBottom: 72 }}>

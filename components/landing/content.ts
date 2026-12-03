@@ -35,11 +35,15 @@ import {
   Wrench,
 } from 'lucide-react'
 
+// Pricing is hidden from the public landing page. Flip to true to restore the
+// section and its nav/footer links.
+export const SHOW_PRICING = false
+
 export const NAV = [
   { href: '#features', label: 'Features' },
   { href: '#product', label: 'Product tour' },
   { href: '#industries', label: 'Industries' },
-  { href: '#pricing', label: 'Pricing' },
+  ...(SHOW_PRICING ? [{ href: '#pricing', label: 'Pricing' }] : []),
   { href: '#faq', label: 'FAQ' },
 ]
 

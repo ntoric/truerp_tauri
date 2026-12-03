@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Menu } from 'lucide-react'
-import { NAV } from './content'
+import { NAV, SHOW_PRICING } from './content'
 import DownloadsLink from './DownloadsLink'
 import { STROKE } from './icons'
 
@@ -87,7 +87,7 @@ export function SiteFooter({ home = '' }: { home?: string }) {
             links={[
               [anchor('#features'), 'Features'],
               [anchor('#product'), 'Product tour'],
-              [anchor('#pricing'), 'Pricing'],
+              ...(SHOW_PRICING ? [[anchor('#pricing'), 'Pricing'] as [string, string]] : []),
               ['/downloads', 'Downloads'],
               [anchor('#faq'), 'FAQ'],
             ]}
