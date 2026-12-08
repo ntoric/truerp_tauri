@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -25,6 +25,7 @@ import {
   Send,
   Sparkles,
   Trash2,
+  Upload,
   Users,
   Wand2,
   X,
@@ -146,11 +147,36 @@ function CampaignEditor() {
   const [testChannel, setTestChannel] = useState<MarketingChannel | ''>('')
   const [testTo, setTestTo] = useState('')
   const [testing, setTesting] = useState(false)
+  const [bannerUploading, setBannerUploading] = useState(false)
+  const bannerInputRef = useRef<HTMLInputElement>(null)
   // Future dates of the campaign's occasion (for the yearly-on-occasion preview).
   const [occasionDates, setOccasionDates] = useState<string[]>([])
   const [templateChoice, setTemplateChoice] = useState('')
 
   const set = <K extends keyof CampaignForm>(key: K, value: CampaignForm[K]) => setForm((f) => ({ ...f, [key]: value }))
+
+  const uploadBanner = async (file: File | undefined) => {
+    if (!file) return
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+      notifyError('Choose a JPG, PNG, GIF or WebP image.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notifyError('Image is too large. The limit is 5 MB.')
+      return
+    }
+    setBannerUploading(true)
+    try {
+      const { image_url } = await marketingApi.uploadBanner(file)
+      set('image_url', image_url)
+      notifySuccess('Banner uploaded')
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : 'Failed to upload image')
+    } finally {
+      setBannerUploading(false)
+      if (bannerInputRef.current) bannerInputRef.current.value = ''
+    }
+  }
 
   // Initial load: channel status, parties (+ categories), the campaign being edited.
   useEffect(() => {
@@ -498,9 +524,50 @@ function CampaignEditor() {
                 <Input id="link" value={form.link} onChange={(e) => set('link', e.target.value)} placeholder="https://yourstore.in/offers" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="image_url">Banner image URL (optional)</Label>
-                <Input id="image_url" value={form.image_url} onChange={(e) => set('image_url', e.target.value)} placeholder="https://…/banner.jpg" />
-                <p className="text-xs text-muted-foreground">Public https link. WhatsApp image header, Telegram photo, email banner.</p>
+                <Label htmlFor="image_url">Banner image (optional)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="image_url"
+                    value={form.image_url}
+                    onChange={(e) => set('image_url', e.target.value)}
+                    placeholder="https://…/banner.jpg"
+                    className="min-w-0 flex-1"
+                  />
+                  <input
+                    ref={bannerInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={(e) => uploadBanner(e.target.files?.[0])}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => bannerInputRef.current?.click()}
+                    disabled={bannerUploading}
+                    className="shrink-0"
+                  >
+                    {bannerUploading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
+                    Upload
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Upload an image (max 5 MB) or paste a public https link. WhatsApp image header, Telegram photo, email banner.
+                </p>
+                {form.image_url && (
+                  <div className="relative mt-2 inline-block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={form.image_url} alt="Banner preview" className="max-h-32 rounded-md border object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => set('image_url', '')}
+                      className="absolute -right-2 -top-2 rounded-full border bg-background p-0.5 shadow-sm hover:bg-muted"
+                      aria-label="Remove banner"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

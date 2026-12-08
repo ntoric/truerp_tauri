@@ -406,6 +406,12 @@ export const marketingApi = {
     call<Occasion[]>(`/occasions?from=${from}&to=${to}${key ? `&key=${encodeURIComponent(key)}` : ''}`),
   test: (form: CampaignForm, channel: MarketingChannel, to: string) =>
     call<{ message: string }>('/test', json('POST', { ...form, channel, to })),
+  /** Uploads a banner image; returns its public URL for the campaign's image_url. */
+  uploadBanner: (file: File) => {
+    const body = new FormData()
+    body.append('image', file, file.name)
+    return call<{ image_url: string }>('/banner', { method: 'POST', body })
+  },
 }
 
 /** Fills {{placeholders}} with sample values for the live preview. */
