@@ -454,9 +454,9 @@ export function previewValues(form: CampaignForm, storeName?: string): Record<st
 export const MESSAGE_PRESETS: Record<CampaignType, { message: string; sms: string; subject: string }> = {
   offer: {
     message:
-      'Hi {{first_name}}! 🎁\n\nEnjoy {{discount}} at {{store_name}} with code {{offer_code}}.\nShow this message at billing. Valid till {{valid_until}}.\n\nSee you soon!',
-    sms: '{{store_name}}: Get {{discount}} with code {{offer_code}}. Valid till {{valid_until}}.',
-    subject: '{{first_name}}, here is {{discount}} just for you',
+      "🎉 {{offer_title}} — Special Offer!\n\nHello {{first_name}},\n\nWe have an exciting offer for you!\n\n{{discount}}\n\nEnjoy this exclusive deal before it expires on {{valid_until}}.\n\nDon't miss out on this opportunity!\n\n{{store_name}}\n\nThank you for being with us!",
+    sms: '{{store_name}}: {{offer_title}} - {{discount}}. Valid till {{valid_until}}.',
+    subject: '{{offer_title}}: {{discount}} for you, {{first_name}}',
   },
   festival: {
     message:
@@ -571,25 +571,25 @@ export const WHATSAPP_TEMPLATE_SAMPLES: WATemplateSample[] = [
     ],
   },
   {
-    id: 'discount_coupon',
-    title: 'Discount coupon',
-    description: 'Exclusive coupon code to redeem at the counter before a date.',
+    id: 'special_offer',
+    title: 'Special offer',
+    description: 'Offer announcement with an image banner, the offer name, what is on offer and the expiry date.',
     campaignType: 'offer',
     category: 'MARKETING',
     language: 'en',
     languageLabel: 'English',
-    name: 'discount_coupon',
-    header: { type: 'text', text: 'A special offer for you 🎁' },
+    name: 'special_offer',
+    header: { type: 'image' },
     body:
-      'Hello {{1}},\n\nHere is an exclusive coupon from {{2}}. Use code *{{3}}* to get {{4}} on your purchase.\n\nShow this message at the counter before {{5}} to redeem it.',
+      "🎉 {{1}} — Special Offer!\n\nHello {{2}},\n\nWe have an exciting offer for you!\n\n{{3}}\n\nEnjoy this exclusive deal before it expires on {{4}}.\n\nDon't miss out on this opportunity!\n\n{{5}}\n\nThank you for being with us!",
     footer: STOP_FOOTER,
     buttons: [STOP_BUTTON],
     variables: [
-      { placeholder: '{{customer_name}}', sample: 'Asha' },
-      { placeholder: '{{store_name}}', sample: 'Sharma Stores' },
-      { placeholder: '{{offer_code}}', sample: 'SAVE100' },
-      { placeholder: '{{discount}}', sample: '₹100 off' },
-      { placeholder: '{{valid_until}}', sample: '31 Dec 2026' },
+      { placeholder: '{{offer_title}}', sample: 'Black Friday' },
+      { placeholder: '{{first_name}}', sample: 'Jack' },
+      { placeholder: '{{discount}}', sample: '20% off on Nuts' },
+      { placeholder: '{{valid_until}}', sample: '23 Apr 2026' },
+      { placeholder: '{{store_name}}', sample: 'MRO Dates' },
     ],
   },
   {
@@ -790,7 +790,7 @@ export interface CampaignTemplate {
 
 export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   { id: 'festival', title: 'Festival sale', description: 'Festive wishes with a discount code and expiry date.', type: 'festival', name: 'Festival Sale', waSampleId: 'festival_offer' },
-  { id: 'offer', title: 'Discount coupon', description: 'An exclusive coupon code to redeem at billing.', type: 'offer', name: 'Special Coupon Offer', waSampleId: 'discount_coupon' },
+  { id: 'offer', title: 'Special offer', description: 'Announce an offer with a banner image and expiry date.', type: 'offer', name: 'Special Offer', waSampleId: 'special_offer' },
   { id: 'promotion', title: 'General promotion', description: 'Weekend or clearance sale on selected items.', type: 'promotion', name: 'Weekend Sale', waSampleId: 'weekend_sale' },
   { id: 'new_arrival', title: 'New arrivals', description: 'Announce fresh stock or a new collection.', type: 'new_arrival', name: 'New Arrivals', waSampleId: 'new_arrivals' },
   { id: 'loyalty', title: 'Loyalty points reminder', description: 'Remind members of their points balance.', type: 'loyalty', name: 'Loyalty Points Reminder', waSampleId: 'loyalty_points_reminder' },
