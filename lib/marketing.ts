@@ -303,7 +303,29 @@ export interface ChannelsResponse {
 export interface AudiencePreview {
   total: number
   reachable: Partial<Record<MarketingChannel, number>>
+  /** Numbers in the audience that replied STOP (not sent on that channel). */
+  unsubscribed?: Partial<Record<MarketingChannel, number>>
   sample: { id: string; name: string }[]
+}
+
+/** A WhatsApp number that unsubscribed from marketing (replied STOP). */
+export interface MarketingOptOut {
+  id: string
+  recipient: string
+  party_id?: string
+  party_name: string
+  /** whatsapp_reply | customer_agent | manual */
+  source: string
+  keyword: string
+  created_at: string
+}
+
+export interface WhatsAppInbound {
+  configured: boolean
+  provider?: string
+  webhook_url?: string
+  has_public_base?: boolean
+  verify_token?: string
 }
 
 export interface MarketingStats {
@@ -373,6 +395,11 @@ export const marketingApi = {
     return call<DeliveriesResponse>(`/campaigns/${id}/deliveries?${p.toString()}`)
   },
   preview: (form: CampaignForm) => call<AudiencePreview>('/audience/preview', json('POST', form)),
+  whatsappInbound: () => call<WhatsAppInbound>('/whatsapp-inbound'),
+  optOuts: (search = '') =>
+    call<{ opt_outs: MarketingOptOut[]; total: number }>(`/opt-outs${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  addOptOut: (phone: string) => call<MarketingOptOut>('/opt-outs', json('POST', { phone })),
+  removeOptOut: (id: string) => call<{ message: string }>(`/opt-outs/${id}`, { method: 'DELETE' }),
   calendar: (from: string, to: string, region?: OccasionRegion | '') =>
     call<CalendarResponse>(`/calendar?from=${from}&to=${to}${region ? `&region=${region}` : ''}`),
   occasions: (from: string, to: string, key?: string) =>

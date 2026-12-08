@@ -575,11 +575,14 @@ function CampaignEditor() {
                     {MARKETING_CHANNELS.map((c) => (
                       <span key={c.value} className={has(c.value) ? 'text-foreground' : ''}>
                         {c.label}: <b>{preview.reachable[c.value] ?? 0}</b> reachable
+                        {(preview.unsubscribed?.[c.value] ?? 0) > 0 && (
+                          <> · {preview.unsubscribed?.[c.value]} unsubscribed</>
+                        )}
                       </span>
                     ))}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Parties without a mobile number, email or linked Telegram chat are skipped on that channel. Duplicate numbers get one message.
+                    Parties without a mobile number, email or linked Telegram chat are skipped on that channel. Duplicate numbers get one message. Numbers that replied STOP never get WhatsApp marketing.
                   </p>
                 </div>
               )}

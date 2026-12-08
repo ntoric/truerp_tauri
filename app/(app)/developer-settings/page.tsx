@@ -26,7 +26,7 @@ import {
   Mail, Send, Loader2, CheckCircle, XCircle,
   Smartphone, Save, LayoutGrid, Sparkles, Clock,
   DatabaseBackup, Upload, FileArchive, FileUp, FileDown, AlertTriangle, Store, KeyRound,
-  Database, Download, Trash2, CloudUpload, Palette, Plug, MessageCircle,
+  Database, Download, Trash2, CloudUpload, Palette, Plug, MessageCircle, Webhook,
 } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { getServerTime, type ServerTimeInfo } from '@/lib/dailyReport'
@@ -37,6 +37,7 @@ import AIProvidersCard from '@/components/developer-settings/AIProvidersCard'
 import OAuthClientsCard from '@/components/developer-settings/OAuthClientsCard'
 import ShopAppTab from '@/components/developer-settings/ShopAppTab'
 import AppDownloadsTab from '@/components/developer-settings/AppDownloadsTab'
+import WebhooksTab from '@/components/developer-settings/WebhooksTab'
 
 // -----------------------------------------------------------------------------
 // Data Migration types & config
@@ -507,13 +508,14 @@ interface MigrationJob {
 type IntegrationSection = 'email' | 'whatsapp' | 'sms' | 'ai'
 
 const INTEGRATION_SECTIONS: IntegrationSection[] = ['email', 'whatsapp', 'sms', 'ai']
-const DEVELOPER_TABS = ['general', 'integrations', 'oauth', 'migration', 'pages', 'maintenance', 'shop-app', 'app-downloads']
+const DEVELOPER_TABS = ['general', 'integrations', 'oauth', 'migration', 'pages', 'maintenance', 'shop-app', 'app-downloads', 'webhooks']
 
 // These load and save by themselves. Once opened they stay mounted, so switching
 // tabs keeps unsaved changes.
 const SELF_CONTAINED_TABS = [
   { key: 'shop-app', label: 'Shop App', icon: Smartphone, Body: ShopAppTab },
   { key: 'app-downloads', label: 'App Downloads', icon: Download, Body: AppDownloadsTab },
+  { key: 'webhooks', label: 'Webhooks', icon: Webhook, Body: WebhooksTab },
 ]
 
 interface IntegrationStatus {
@@ -1197,7 +1199,7 @@ export default function DeveloperSettingsPage() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid h-auto w-full grid-cols-2 rounded-3xl sm:grid-cols-4 xl:grid-cols-8 xl:rounded-full [&>button]:px-2">
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-3xl sm:grid-cols-5 xl:grid-cols-9 xl:rounded-full [&>button]:px-2">
             <TabsTrigger value="general" className="flex items-center gap-2">
               <Clock className="h-4 w-4" />
               General

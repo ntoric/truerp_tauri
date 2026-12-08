@@ -50,6 +50,7 @@ export interface DailyReport {
   payments_by_method?: PaymentMethodTotal[]
   accounts_payable: DailyReportMetric
   accounts_payable_total: number
+  balance_to_collect?: DailyReportMetric
   gst_collected: number
   net_cash_flow: number
   daily_profit: number
@@ -155,6 +156,8 @@ export function visibleMetricRows(report: DailyReport) {
 export const dailyReportSummaryHelp: Record<string, string> = {
   accounts_payable_total:
     'Unpaid vendor balance across all open purchase bills, not only bills from this period.',
+  balance_to_collect:
+    'Unpaid balance still to be collected on sales invoices dated in this period (invoice total − amount received so far).',
   gst_collected: 'GST collected on sales invoices in this period.',
   daily_profit:
     'Accrual profit for this period: sales − expenses − sales returns, credit notes and invoice refunds. Purchases are not deducted. This is not cash in hand.',
@@ -303,6 +306,7 @@ export function buildDailyReportShareText(report: DailyReport, heading = 'Daily 
   lines.push(
     '',
     `Accounts Payable (total outstanding): ${formatCurrency(report.accounts_payable_total || 0)}`,
+    `Balance to Collect: ${formatCurrency(report.balance_to_collect?.total_amount ?? 0)} (${report.balance_to_collect?.count ?? 0} invoices)`,
     `GST Collected: ${formatCurrency(report.gst_collected)}`,
     `Period Profit: ${formatCurrency(report.daily_profit ?? 0)}`,
     `Product Profit: ${formatCurrency(report.product_profit ?? 0)}`,
@@ -346,6 +350,7 @@ export function buildPeriodReportShareText(report: PeriodReport): string {
   lines.push(
     '',
     `Accounts Payable (total outstanding): ${formatCurrency(report.accounts_payable_total || 0)}`,
+    `Balance to Collect: ${formatCurrency(report.balance_to_collect?.total_amount ?? 0)} (${report.balance_to_collect?.count ?? 0} invoices)`,
     `GST Collected: ${formatCurrency(report.gst_collected)}`,
     `Period Profit: ${formatCurrency(report.daily_profit ?? 0)}`,
     `Product Profit: ${formatCurrency(report.product_profit ?? 0)}`,

@@ -42,6 +42,7 @@ import { formatDate } from '@/lib/utils'
 import WhatsAppTemplateLibrary from '@/components/marketing/WhatsAppTemplateLibrary'
 import ChannelStatusPanel, { CHANNEL_ICONS } from '@/components/marketing/ChannelStatusPanel'
 import CampaignDetailsDialog from '@/components/marketing/CampaignDetailsDialog'
+import WhatsAppOptOutPanel from '@/components/marketing/WhatsAppOptOutPanel'
 import CampaignCalendar from '@/components/marketing/CampaignCalendar'
 import {
   campaignChannels,
@@ -407,6 +408,7 @@ function MarketingHub() {
         {channelsEnabled && (
           <TabsContent value="channels" className="mt-0">
             <ChannelStatusPanel channels={channels?.channels ?? []} stats={stats} />
+            <WhatsAppOptOutPanel />
           </TabsContent>
         )}
       </Tabs>

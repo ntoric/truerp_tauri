@@ -481,7 +481,7 @@ function ReportSummaryBody({
           icon={TrendingUp}
           label="Sales"
           value={formatCurrency(report.sales.total_amount)}
-          hint={`${report.sales.count} invoices`}
+          hint={`${report.sales.count} invoices · To collect ${formatCurrency(report.balance_to_collect?.total_amount ?? 0)}`}
         />
         <SummaryStat
           tone="warning"
@@ -554,6 +554,20 @@ function ReportSummaryBody({
               <td className="px-4 py-3 text-right">—</td>
               <td className="px-4 py-3 text-right font-semibold">
                 {formatCurrency(report.accounts_payable_total || 0)}
+              </td>
+            </tr>
+            <tr className="border-t bg-gray-50">
+              <td className="px-4 py-3 font-medium text-gray-900">
+                <TermHelp
+                  label="Balance to collect (period sales)"
+                  help={dailyReportSummaryHelp.balance_to_collect}
+                />
+              </td>
+              <td className="px-4 py-3 text-right text-gray-600">
+                {report.balance_to_collect?.count ?? 0}
+              </td>
+              <td className="px-4 py-3 text-right font-semibold text-amber-700">
+                {formatCurrency(report.balance_to_collect?.total_amount ?? 0)}
               </td>
             </tr>
             <tr className="border-t bg-gray-50">
