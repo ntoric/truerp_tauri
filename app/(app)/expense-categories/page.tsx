@@ -32,7 +32,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, Pencil, Trash2, Power, MoreVertical, ArrowLeft, Download, Search, Tags } from 'lucide-react'
+import { Plus, Pencil, Trash2, Power, MoreVertical, ArrowLeft, Download, Search, Tags, ListPlus } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { Switch } from '@/components/ui/switch'
 import { FieldError } from '@/components/ui/field-error'
@@ -44,6 +44,7 @@ import PaginationControls from '@/components/ui/pagination-controls'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { notifyError, notifySuccess } from '@/lib/notify'
+import BulkCategoryDialog from '@/components/BulkCategoryDialog'
 
 interface ExpenseCategory {
   id: string
@@ -66,6 +67,7 @@ export default function ExpenseCategoriesPage() {
   const [categories, setCategories] = useState<ExpenseCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isBulkOpen, setIsBulkOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState<ExpenseCategory | null>(null)
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
@@ -243,6 +245,9 @@ export default function ExpenseCategoriesPage() {
             <Button variant="outline" onClick={handleExport} disabled={filteredCategories.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
+            <Allow any="expense_categories.manage"><Button variant="outline" onClick={() => setIsBulkOpen(true)}>
+              <ListPlus className="mr-2 h-4 w-4" /> Bulk Add
+            </Button></Allow>
             <Allow any="expense_categories.manage"><Button onClick={openCreateDialog}>
               <Plus className="mr-2 h-4 w-4" /> Add Category
             </Button></Allow>
@@ -383,6 +388,15 @@ export default function ExpenseCategoriesPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <BulkCategoryDialog
+          open={isBulkOpen}
+          onOpenChange={setIsBulkOpen}
+          endpoint="/expense-categories/bulk/create"
+          title="Bulk Add Expense Categories"
+          placeholder={'Fuel\nCourier | Shipping and delivery charges\nInternet | Broadband and mobile data'}
+          onCreated={fetchCategories}
+        />
 
         {confirmDialog}
       </div>

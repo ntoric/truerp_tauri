@@ -57,6 +57,7 @@ import {
   HourglassMedium,
   Flask,
   Crown,
+  Trophy,
   CreditCard,
 } from '@phosphor-icons/react'
 import { isSuperAdmin } from '@/lib/roles'
@@ -203,6 +204,7 @@ export const navItems: NavItem[] = [
       { name: 'Profit & Loss', href: '/reports/profit-loss', icon: Scales },
       { name: 'Billwise Profit', href: '/reports/billwise-profit', icon: ReceiptX },
       { name: 'Stock Report', href: '/reports/stock', icon: Warehouse },
+      { name: 'Top Selling Items', href: '/reports/top-selling', icon: Trophy },
       { name: 'Party Balances', href: '/reports/party-balance', icon: UsersThree },
       { name: 'Reports & Analytics', href: '/reports', icon: ChartLineUp },
     ],

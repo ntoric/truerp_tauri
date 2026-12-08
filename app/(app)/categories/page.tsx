@@ -31,7 +31,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, Pencil, Trash2, FileText, Power, MoreVertical, Download, Search, Tags } from 'lucide-react'
+import { Plus, Pencil, Trash2, FileText, Power, MoreVertical, Download, Search, Tags, ListPlus } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { accountingExportDateStamp, downloadCsv } from '@/lib/accountingExport'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -45,6 +45,7 @@ import PaginationControls from '@/components/ui/pagination-controls'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
 import BrandLoader from '@/components/BrandLoader'
+import BulkCategoryDialog from '@/components/BulkCategoryDialog'
 
 interface Category {
   id: string
@@ -73,6 +74,7 @@ export default function CategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set())
   const [formData, setFormData] = useState({ name: '', description: '', is_active: true })
+  const [isBulkOpen, setIsBulkOpen] = useState(false)
 
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [debouncedSearch, setDebouncedSearch] = useState<string>('')
@@ -378,6 +380,9 @@ export default function CategoriesPage() {
             <Button variant="outline" onClick={() => setShowDraftsModal(true)}>
               <FileText className="mr-2 h-4 w-4" /> Drafts
             </Button>
+            <Allow any="categories.manage"><Button variant="outline" onClick={() => setIsBulkOpen(true)}>
+              <ListPlus className="mr-2 h-4 w-4" /> Bulk Add
+            </Button></Allow>
             <Allow any="categories.manage"><Button onClick={() => { setEditingCategory(null); setFormData({ name: '', description: '', is_active: true }); setIsDialogOpen(true) }}>
               <Plus className="mr-2 h-4 w-4" /> Add Category
             </Button></Allow>
@@ -533,6 +538,15 @@ export default function CategoriesPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <BulkCategoryDialog
+          open={isBulkOpen}
+          onOpenChange={setIsBulkOpen}
+          endpoint="/categories/bulk/create"
+          title="Bulk Add Categories"
+          placeholder={'Snacks\nBeverages | Soft drinks and juices\nDairy | Milk, curd, paneer'}
+          onCreated={fetchCategories}
+        />
 
         <Dialog open={showDraftsModal} onOpenChange={setShowDraftsModal}>
           <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">

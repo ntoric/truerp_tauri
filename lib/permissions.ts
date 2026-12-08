@@ -57,6 +57,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/reports/profit-loss': ['reports.profit'],
   '/reports/billwise-profit': ['reports.profit'],
   '/reports/party-balance': ['reports.read'],
+  '/reports/top-selling': ['reports.read'],
   '/gst': ['gst.read', 'gst.file'],
   '/e-invoicing': ['einvoice.manage'],
   '/my-work': ['my_work.attendance', 'my_work.mark', 'my_work.salary', 'my_work.payroll', 'my_work.advances', 'my_work.request'],
