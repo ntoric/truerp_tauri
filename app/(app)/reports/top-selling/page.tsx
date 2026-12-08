@@ -32,7 +32,7 @@ import {
 } from '@/lib/topSellingReport'
 import type { PeriodicReportPeriod } from '@/lib/dailyReport'
 import { notifyError, notifySuccess } from '@/lib/notify'
-import { CalendarRange, Download, RefreshCw, Trophy, Package, Receipt, IndianRupee, Percent } from 'lucide-react'
+import { CalendarRange, Download, RefreshCw, Trophy, Package, Receipt, IndianRupee, Percent, Ruler } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import BrandLoader from '@/components/BrandLoader'
 
@@ -60,7 +60,18 @@ const PRESET_OPTIONS: { value: Preset; label: string }[] = [
 const BY_OPTIONS: { value: TopSellingBy; label: string }[] = [
   { value: 'amount', label: 'By amount' },
   { value: 'quantity', label: 'By quantity' },
+  { value: 'unit', label: 'By unit' },
 ]
+
+const TITLES: Record<TopSellingBy, string> = {
+  amount: 'Top Selling Items by Amount',
+  quantity: 'Top Selling Items by Quantity',
+  unit: 'Top Selling Items by Unit',
+}
+
+function unitLabel(unit: string) {
+  return unit || 'No unit'
+}
 
 function localISO(d: Date) {
   const y = d.getFullYear()
@@ -113,7 +124,7 @@ function formatQty(qty: number, unit?: string) {
 }
 
 function parseBy(value: string | null): TopSellingBy {
-  return value === 'quantity' ? 'quantity' : 'amount'
+  return value === 'quantity' || value === 'unit' ? value : 'amount'
 }
 
 export default function TopSellingItemsPage() {
@@ -126,6 +137,7 @@ export default function TopSellingItemsPage() {
   const [report, setReport] = useState<TopSellingItemsReport | null>(null)
   const [loading, setLoading] = useState(false)
   const [generated, setGenerated] = useState(false)
+  const [selectedUnit, setSelectedUnit] = useState<string | null>(null)
 
   const generateReport = useCallback(async (p: Preset, start: string, end: string, rankBy: TopSellingBy) => {
     setLoading(true)
@@ -170,9 +182,29 @@ export default function TopSellingItemsPage() {
   }
 
   const exportParams = { ...presetToParams(preset, customStart, customEnd), by }
-  const items = report?.items ?? []
-  const maxMetric = items.length ? (by === 'amount' ? items[0].net_amount : items[0].net_quantity) : 0
-  const title = by === 'amount' ? 'Top Selling Items by Amount' : 'Top Selling Items by Quantity'
+  // by=unit shows one unit's list at a time; the others are a click away.
+  const groups = report?.by === 'unit' ? report.groups ?? [] : []
+  const group = groups.find((g) => g.unit === selectedUnit) ?? groups[0] ?? null
+  const view = group
+    ? {
+        items: group.items,
+        itemCount: group.item_count,
+        topQty: group.top_net_quantity,
+        topAmt: group.top_net_amount,
+        topShare: group.top_share_pct,
+      }
+    : {
+        items: report?.items ?? [],
+        itemCount: report?.item_count ?? 0,
+        topQty: report?.top_net_quantity ?? 0,
+        topAmt: report?.top_net_amount ?? 0,
+        topShare: report?.top_share_pct ?? 0,
+      }
+  const items = view.items
+  const rankByQty = by !== 'amount'
+  const maxMetric = items.length ? (rankByQty ? items[0].net_quantity : items[0].net_amount) : 0
+  const hasData = by === 'unit' ? groups.length > 0 : items.length > 0
+  const title = TITLES[by]
 
   return (
     <DashboardLayout>
@@ -193,12 +225,13 @@ export default function TopSellingItemsPage() {
           <CardHeader>
             <CardTitle className="text-base">Report period</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Your 25 best-selling items, ranked by net sale amount or by net quantity sold.
+              Your 25 best-selling items, ranked by net sale amount, by net quantity, or by quantity within each unit
+              of measure.
             </p>
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 lg:col-span-2">
                 <Label>Rank by</Label>
                 <div className="inline-flex h-8 w-full rounded-md border border-input p-0.5" role="radiogroup">
                   {BY_OPTIONS.map((option) => (
@@ -288,7 +321,7 @@ export default function TopSellingItemsPage() {
                   )}
                 </div>
               </div>
-              {report && items.length > 0 && (
+              {report && hasData && (
                 <Allow any="reports.export">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -327,7 +360,7 @@ export default function TopSellingItemsPage() {
               <div className="flex h-48 items-center justify-center">
                 <BrandLoader />
               </div>
-            ) : report && items.length > 0 ? (
+            ) : report && hasData ? (
               <>
                 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <SummaryStat
@@ -337,13 +370,23 @@ export default function TopSellingItemsPage() {
                     value={formatCurrency(report.net_amount)}
                     hint="all items, excl. tax"
                   />
-                  <SummaryStat
-                    tone="success"
-                    icon={Package}
-                    label="Net quantity sold"
-                    value={formatQty(report.net_quantity)}
-                    hint={`${report.item_count} items sold`}
-                  />
+                  {by === 'unit' ? (
+                    <SummaryStat
+                      tone="success"
+                      icon={Ruler}
+                      label="Units of measure"
+                      value={groups.length.toLocaleString()}
+                      hint={`${report.item_count} items sold`}
+                    />
+                  ) : (
+                    <SummaryStat
+                      tone="success"
+                      icon={Package}
+                      label="Net quantity sold"
+                      value={formatQty(report.net_quantity)}
+                      hint={`${report.item_count} items sold`}
+                    />
+                  )}
                   <SummaryStat
                     tone="default"
                     icon={Receipt}
@@ -355,10 +398,48 @@ export default function TopSellingItemsPage() {
                     tone="warning"
                     icon={Percent}
                     label={`Top ${items.length} share`}
-                    value={`${report.top_share_pct.toFixed(1)}%`}
-                    hint={`of ${by === 'amount' ? 'net sales' : 'net quantity'}`}
+                    value={`${view.topShare.toFixed(1)}%`}
+                    hint={
+                      group
+                        ? `of ${unitLabel(group.unit)} quantity`
+                        : `of ${by === 'amount' ? 'net sales' : 'net quantity'}`
+                    }
                   />
                 </div>
+
+                {group && (
+                  <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Unit of measure">
+                    {groups.map((g) => {
+                      const active = g.unit === group.unit
+                      return (
+                        <button
+                          key={g.unit || '__none'}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setSelectedUnit(g.unit)}
+                          className={cn(
+                            'rounded-lg border px-3 py-2 text-left transition-colors',
+                            active
+                              ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                              : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                          )}
+                        >
+                          <div className={cn('text-sm font-semibold', active ? 'text-blue-700' : 'text-gray-900')}>
+                            {unitLabel(g.unit)}
+                            <span className="ml-1.5 text-xs font-normal text-gray-500">
+                              {g.item_count} {g.item_count === 1 ? 'item' : 'items'}
+                            </span>
+                          </div>
+                          <div className="text-xs text-gray-600">
+                            {formatQty(g.net_quantity, g.unit)} · {formatCurrency(g.net_amount)}
+                            <span className="text-gray-400"> ({g.amount_share_pct.toFixed(1)}%)</span>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
 
                 <div className="table-scroll rounded-lg border">
                   <table className="w-full text-sm">
@@ -367,19 +448,21 @@ export default function TopSellingItemsPage() {
                         <th className="w-12 px-4 py-3 font-medium">#</th>
                         <th className="px-4 py-3 font-medium">Item</th>
                         <th className="px-4 py-3 font-medium text-right">Bills</th>
-                        <th className={cn('px-4 py-3 font-medium text-right', by === 'quantity' && 'text-blue-700')}>
+                        <th className={cn('px-4 py-3 font-medium text-right', rankByQty && 'text-blue-700')}>
                           Net Qty
                         </th>
                         <th className="px-4 py-3 font-medium text-right">Avg Price</th>
-                        <th className={cn('px-4 py-3 font-medium text-right', by === 'amount' && 'text-blue-700')}>
+                        <th className={cn('px-4 py-3 font-medium text-right', !rankByQty && 'text-blue-700')}>
                           Net Amount
                         </th>
-                        <th className="w-44 px-4 py-3 font-medium">Share</th>
+                        <th className="w-44 px-4 py-3 font-medium">
+                          {group ? `Share of ${unitLabel(group.unit)}` : 'Share'}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {items.map((item) => {
-                        const metric = by === 'amount' ? item.net_amount : item.net_quantity
+                        const metric = rankByQty ? item.net_quantity : item.net_amount
                         const barPct = maxMetric > 0 ? (metric / maxMetric) * 100 : 0
                         return (
                           <tr key={`${item.rank}-${item.product_id ?? item.product_name}`} className="border-t">
@@ -401,7 +484,7 @@ export default function TopSellingItemsPage() {
                             </td>
                             <td className="px-4 py-3 text-right text-gray-700">{item.bill_count}</td>
                             <td className="px-4 py-3 text-right text-gray-900">
-                              <div className={cn(by === 'quantity' && 'font-semibold')}>
+                              <div className={cn(rankByQty && 'font-semibold')}>
                                 {formatQty(item.net_quantity, item.unit)}
                               </div>
                               {item.returns_quantity > 0 && (
@@ -414,7 +497,7 @@ export default function TopSellingItemsPage() {
                               {formatCurrency(item.avg_selling_price)}
                             </td>
                             <td className="px-4 py-3 text-right text-gray-900">
-                              <div className={cn(by === 'amount' && 'font-semibold')}>
+                              <div className={cn(!rankByQty && 'font-semibold')}>
                                 {formatCurrency(item.net_amount)}
                               </div>
                               {item.discount + item.returns_amount > 0 && (
@@ -441,13 +524,13 @@ export default function TopSellingItemsPage() {
                       <tr>
                         <td className="px-4 py-3" colSpan={3}>
                           Total (top {items.length}
-                          {report.item_count > items.length ? ` of ${report.item_count}` : ''})
+                          {view.itemCount > items.length ? ` of ${view.itemCount}` : ''})
                         </td>
-                        <td className="px-4 py-3 text-right">{formatQty(report.top_net_quantity)}</td>
+                        <td className="px-4 py-3 text-right">{formatQty(view.topQty, group?.unit)}</td>
                         <td />
-                        <td className="px-4 py-3 text-right">{formatCurrency(report.top_net_amount)}</td>
+                        <td className="px-4 py-3 text-right">{formatCurrency(view.topAmt)}</td>
                         <td className="px-4 py-3 text-right text-xs tabular-nums">
-                          {report.top_share_pct.toFixed(1)}%
+                          {view.topShare.toFixed(1)}%
                         </td>
                       </tr>
                     </tfoot>
@@ -457,7 +540,9 @@ export default function TopSellingItemsPage() {
                 <p className="mt-4 text-xs text-gray-500">
                   Counts non-cancelled sales invoices dated in the period. Amounts exclude tax and are after
                   line and invoice discounts, net of sales returns and credit notes against those invoices.
-                  Share is of all items sold in the period.
+                  {by === 'unit'
+                    ? 'Items are ranked by net quantity within their unit of measure; share is of that unit’s net quantity.'
+                    : 'Share is of all items sold in the period.'}
                 </p>
               </>
             ) : (

@@ -99,6 +99,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
       { key: 'product-report', name: 'Item Report (Product Wise Sales)', href: '/reports?tab=products', tags: ['item', 'summary'] },
       { key: 'top-selling-amount', name: 'Top Selling Items (By Amount)', href: '/reports/top-selling?by=amount', tags: ['item', 'summary'] },
       { key: 'top-selling-quantity', name: 'Top Selling Items (By Quantity)', href: '/reports/top-selling?by=quantity', tags: ['item', 'summary'] },
+      { key: 'top-selling-unit', name: 'Top Selling Items (By Unit)', href: '/reports/top-selling?by=unit', tags: ['item', 'summary'] },
       { key: 'stock-report', name: 'Stock Report', href: '/reports/stock', tags: ['item', 'summary'] },
       { key: 'stock-movement', name: 'Stock Movement', href: '/inventory/movements', tags: ['item'] },
       { key: 'inventory-report', name: 'Inventory Valuation', href: '/reports?tab=inventory', tags: ['item', 'summary'] },

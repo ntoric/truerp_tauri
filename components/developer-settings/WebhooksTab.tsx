@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Clock, Copy, Loader2, RefreshCw, Search, Trash2, Webhook } from 'lucide-react'
+import { Activity, AlertTriangle, Clock, Copy, Eye, EyeOff, Link2, Loader2, RefreshCw, Search, Trash2, Webhook } from 'lucide-react'
 import { apiFetch } from '@/hooks/useAuth'
 import { StatusBadge, type StatusBadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -73,6 +73,26 @@ interface WebhookStats {
   by_store: StoreStat[]
   series: { at: string; total: number; failed: number }[]
   retention_days: number
+}
+
+interface WebhookEndpoint {
+  source: string
+  store_id: string
+  store_name: string
+  provider: string
+  enabled: boolean
+  method: string
+  webhook_url: string
+  has_public_base: boolean
+  verify_token: string
+  received_24h: number
+  last_received_at: string | null
+}
+
+/** Hides the secret token in a webhook URL, keeping its last 4 characters. */
+function maskToken(text: string, token: string) {
+  if (!token || token.length < 8) return text
+  return text.replace(token, `${'•'.repeat(12)}${token.slice(-4)}`)
 }
 
 const PAGE_SIZE = 50
@@ -226,6 +246,9 @@ export default function WebhooksTab() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
 
+  const [endpoints, setEndpoints] = useState<WebhookEndpoint[] | null>(null)
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+
   const [detail, setDetail] = useState<WebhookLogDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [clearOpen, setClearOpen] = useState(false)
@@ -282,10 +305,24 @@ export default function WebhooksTab() {
     }
   }, [filterParams, page])
 
+  const loadEndpoints = useCallback(async () => {
+    try {
+      const res = await apiFetch('/developer-settings/webhooks/endpoints')
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.error || 'Failed to load webhook URLs')
+      setEndpoints(body.endpoints || [])
+    } catch (e) {
+      setEndpoints([])
+      notifyError(e instanceof Error ? e.message : 'Failed to load webhook URLs')
+    }
+  }, [])
+
+  useEffect(() => { void loadEndpoints() }, [loadEndpoints])
   useEffect(() => { void loadStats() }, [loadStats])
   useEffect(() => { void loadLogs() }, [loadLogs])
 
   const refresh = () => {
+    void loadEndpoints()
     void loadStats()
     void loadLogs()
   }
@@ -322,9 +359,12 @@ export default function WebhooksTab() {
     }
   }
 
-  const copy = (text: string) => {
-    void navigator.clipboard.writeText(text).then(() => notifySuccess('Copied'))
+  const copy = (text: string, what = 'Copied') => {
+    void navigator.clipboard.writeText(text).then(() => notifySuccess(what))
   }
+
+  /** Relative URLs (no public base configured) are completed with this site's origin. */
+  const absoluteUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : `${typeof window !== 'undefined' ? window.location.origin : ''}${u}`)
 
   const series = useMemo(() => {
     if (!stats) return []
@@ -350,6 +390,89 @@ export default function WebhooksTab() {
 
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base"><Link2 className="h-5 w-5" /> Webhook URLs</CardTitle>
+          <CardDescription>
+            Paste a store&apos;s URL into its WhatsApp gateway (Meta, Fast2SMS or Twilio) as the incoming-message webhook.
+            For Meta, the verify token is the same secret as the token in the URL. Treat both like passwords.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {endpoints === null ? (
+            <div className="flex h-20 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+          ) : endpoints.length === 0 ? (
+            <PremiumEmpty icon={Link2} compact className="m-4" title="No webhook URLs yet"
+              hint="A store gets its WhatsApp webhook URL once its WhatsApp gateway is saved (Integrations → WhatsApp)." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-y bg-muted/40 text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Store</th>
+                    <th className="px-4 py-2 font-medium">Gateway</th>
+                    <th className="px-4 py-2 font-medium">Webhook URL</th>
+                    <th className="px-4 py-2 text-right font-medium">Last 24 h</th>
+                    <th className="px-4 py-2 font-medium">Last received</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {endpoints.map((ep) => {
+                    const url = absoluteUrl(ep.webhook_url)
+                    const shown = revealed[ep.store_id]
+                    return (
+                      <tr key={`${ep.source}-${ep.store_id}`} className="border-b align-top last:border-0">
+                        <td className="px-4 py-2.5">
+                          <button type="button" className="text-left hover:underline" onClick={() => setStore(ep.store_id)} title="Show this store's requests in the log">
+                            {ep.store_name || ep.store_id.slice(0, 8)}
+                          </button>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5">
+                          <div>{providerLabel(ep.provider)}</div>
+                          {!ep.enabled && <div className="text-xs text-muted-foreground">Sending off</div>}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-start gap-1">
+                            <code className="min-w-0 flex-1 break-all rounded bg-muted/60 px-2 py-1 font-mono text-xs">
+                              <span className="text-muted-foreground">{ep.method} </span>{shown ? url : maskToken(url, ep.verify_token)}
+                            </code>
+                            <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" aria-label={shown ? 'Hide URL' : 'Show URL'}
+                              onClick={() => setRevealed((r) => ({ ...r, [ep.store_id]: !r[ep.store_id] }))}>
+                              {shown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                            </Button>
+                            <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0" aria-label="Copy URL"
+                              onClick={() => copy(url, 'Webhook URL copied')}>
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            {ep.provider === 'whatsapp_cloud' && (
+                              <button type="button" className="inline-flex items-center gap-1 hover:text-foreground"
+                                onClick={() => copy(ep.verify_token, 'Verify token copied')}>
+                                <Copy className="h-3 w-3" /> Copy verify token
+                              </button>
+                            )}
+                            {!ep.has_public_base && (
+                              <span className="text-amber-700 dark:text-amber-400">
+                                No public API address is set (PUBLIC_API_BASE_URL or the store&apos;s WhatsApp settings), so this shows the address you&apos;re browsing from. Check that the gateway can reach it.
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{ep.received_24h.toLocaleString()}</td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground" title={ep.last_received_at ? fmtTime(ep.last_received_at) : undefined}>
+                          {fmtAgo(ep.last_received_at)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Filters: one row above everything they affect. */}
       <Card>
         <CardHeader className="pb-3">

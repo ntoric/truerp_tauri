@@ -2,7 +2,7 @@ import { apiFetch } from '@/hooks/useAuth'
 import { downloadBlob } from '@/lib/accountingExport'
 import { buildPeriodicReportQuery, type PeriodicReportPeriod } from '@/lib/dailyReport'
 
-export type TopSellingBy = 'amount' | 'quantity'
+export type TopSellingBy = 'amount' | 'quantity' | 'unit'
 
 export interface TopSellingItem {
   rank: number
@@ -23,6 +23,19 @@ export interface TopSellingItem {
   share_pct: number
 }
 
+/** Top items sold in one unit of measure (by=unit). */
+export interface TopSellingUnitGroup {
+  unit: string // '' for items without a unit
+  item_count: number
+  net_quantity: number
+  net_amount: number
+  amount_share_pct: number
+  top_net_quantity: number
+  top_net_amount: number
+  top_share_pct: number
+  items: TopSellingItem[]
+}
+
 export interface TopSellingItemsReport {
   business_name: string
   period: PeriodicReportPeriod
@@ -39,6 +52,7 @@ export interface TopSellingItemsReport {
   top_net_amount: number
   top_share_pct: number
   items: TopSellingItem[]
+  groups: TopSellingUnitGroup[]
 }
 
 export type TopSellingParams = {
