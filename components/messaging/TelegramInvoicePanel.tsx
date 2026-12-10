@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Loader2, Save } from 'lucide-react'
+import { AlertTriangle, Loader2, Save } from 'lucide-react'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { fetchTelegramSettings, saveTelegramSettings, type TelegramSettings } from '@/lib/telegram'
 import ChannelStatusCard from './ChannelStatusCard'
@@ -63,6 +63,7 @@ export default function TelegramInvoicePanel({
   }
 
   const ready = telegramReady(settings)
+  const ownerChats = settings.owner_chat_ids.split(/[\s,;]+/).filter(Boolean).length
 
   return (
     <div className="space-y-6">
@@ -128,6 +129,44 @@ export default function TelegramInvoicePanel({
               onCheckedChange={(v) => update('send_for_non_pos', v)}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle className="text-base">Send a copy of every sale</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Every POS sale and sales invoice is also sent, with the PDF, customer and amount, to the owner chats. Works
+              even when sending to customers is off.
+            </p>
+          </div>
+          <Switch
+            checked={settings.notify_owner_on_invoice}
+            onCheckedChange={(v) => update('notify_owner_on_invoice', v)}
+            aria-label="Send a copy of every sale on Telegram"
+          />
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {ownerChats > 0 ? (
+            <p className="text-muted-foreground">
+              Sent to {ownerChats} owner chat{ownerChats === 1 ? '' : 's'}.{' '}
+              <button type="button" className="font-medium text-primary underline" onClick={onOpenChannel}>
+                Manage owner chats
+              </button>
+            </p>
+          ) : (
+            <p className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                No owner chats linked yet. Open the owner link in the{' '}
+                <button type="button" className="font-medium underline" onClick={onOpenChannel}>
+                  Telegram tab
+                </button>{' '}
+                and press Start on each phone that should receive copies.
+              </span>
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

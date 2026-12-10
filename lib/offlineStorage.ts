@@ -15,6 +15,7 @@ export const POS_META_KEYS = {
   LOYALTY: 'loyalty_settings',
   LOYALTY_CARDS: 'loyalty_cards_map',
   SALE_DISCOUNT: 'sale_discount_settings',
+  PROMOTIONS: 'promotions',
   PAYMENT_MAPPINGS: 'payment_mappings',
   BANK_ACCOUNTS: 'bank_accounts',
 } as const
@@ -57,6 +58,8 @@ export interface POSSaleRecord {
     quantity: number
     unit_price: number
     tax_rate: number
+    /** Line discount percent (e.g. from an applied promotion). */
+    discount?: number
     unit: string
     batch_no?: string
     exp_date?: string | null

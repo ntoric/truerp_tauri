@@ -33,6 +33,10 @@ export interface WhatsAppInvoiceSettings {
   country_code: string;
   send_for_pos: boolean;
   send_for_non_pos: boolean;
+  /** Send a copy of every sale (POS and sales invoices) to owner_phones. */
+  notify_owner_on_invoice: boolean;
+  /** WhatsApp numbers receiving invoice copies, comma separated. */
+  owner_phones: string;
   /** Signed PDF link lifetime. Only super admins can change it. */
   pdf_link_ttl_minutes: number;
   // read-only

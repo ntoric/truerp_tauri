@@ -82,7 +82,7 @@ export default function InvoiceMessagesPanel({
         error: l.error,
       })),
       ...tg
-        .filter((l) => l.kind === 'invoice_customer')
+        .filter((l) => l.kind === 'invoice_customer' || l.kind === 'invoice_owner')
         .map((l) => ({
           id: `tg-${l.id}`,
           channel: 'telegram' as const,
@@ -90,7 +90,8 @@ export default function InvoiceMessagesPanel({
           invoice_number: l.reference,
           party_name: l.party_name,
           recipient: l.chat_id,
-          trigger: l.trigger,
+          // Owner alerts are the Telegram side of "copy of every sale".
+          trigger: l.kind === 'invoice_owner' ? 'copy' : l.trigger,
           status: l.status,
           error: l.error,
         })),
@@ -130,7 +131,7 @@ export default function InvoiceMessagesPanel({
       <TabsContent value="sent" className="mt-0">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-base">Invoices sent to customers</CardTitle>
+            <CardTitle className="text-base">Invoices sent</CardTitle>
             <Button variant="ghost" size="sm" onClick={() => void loadRows()} disabled={rowsLoading}>
               <RefreshCw className={`mr-2 h-4 w-4 ${rowsLoading ? 'animate-spin' : ''}`} /> Refresh
             </Button>

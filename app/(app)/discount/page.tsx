@@ -30,8 +30,9 @@ import {
   DEFAULT_SALE_DISCOUNT_SETTINGS,
   normalizeSaleDiscountSettings,
 } from '@/lib/saleDiscount'
-import { Percent, Save, Loader2, Search, History, Settings2 } from 'lucide-react'
+import { Percent, Save, Loader2, Search, History, Settings2, Tag } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
+import PromotionsManager from '@/components/discount/PromotionsManager'
 
 interface DiscountTransaction {
   id: string
@@ -183,6 +184,10 @@ export default function DiscountPage() {
             <TabsTrigger value="settings" className="gap-1.5">
               <Settings2 className="h-3.5 w-3.5" />
               Discount Settings
+            </TabsTrigger>
+            <TabsTrigger value="promotions" className="gap-1.5">
+              <Tag className="h-3.5 w-3.5" />
+              Promotions
             </TabsTrigger>
             <TabsTrigger value="transactions" className="gap-1.5">
               <History className="h-3.5 w-3.5" />
@@ -370,6 +375,15 @@ export default function DiscountPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="promotions" className="mt-4 space-y-4">
+            {!isDiscountEnabled && (
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Discounts are switched off for this store, so promotions are not offered while billing.
+              </p>
+            )}
+            <PromotionsManager canEdit={canEdit} />
           </TabsContent>
 
           <TabsContent value="transactions" className="mt-4 space-y-4">

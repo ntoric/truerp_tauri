@@ -76,6 +76,17 @@ import {
   describeAutoDiscount,
   normalizeSaleDiscountSettings,
 } from '@/lib/saleDiscount'
+import {
+  bestLinePromotion,
+  computeInvoicePromotion,
+  computeLinePromotion,
+  fetchActivePromotions,
+  normalizePromotion,
+  promotionLiveAt,
+  promotionMatchesProduct,
+  type Promotion,
+} from '@/lib/promotions'
+import PromotionOffers, { type PromotionOffer } from '@/components/discount/PromotionOffers'
 import BrandLoader from '@/components/BrandLoader'
 import LoyaltyCardAssignField, {
   assignNextLoyaltyCard,
@@ -116,6 +127,9 @@ interface CartItem {
   product: Product
   quantity: number
   total: number
+  /** Line discount percent (from an applied promotion). */
+  discount?: number
+  promotion_id?: string
   batch_no?: string
   exp_date?: string | null
 }
@@ -149,6 +163,8 @@ interface POSTab {
   discountValue: string
   autoDiscountApplied?: boolean
   autoDiscountValue?: string
+  /** Applied invoice-level promotion (replaces the manual / auto discount). */
+  invoicePromoId?: string
   additionalChargeItems: AdditionalChargeItem[]
 }
 
@@ -394,7 +410,7 @@ export default function POSPage() {
   const [parties, setParties] = useState<Party[]>([])
   const [walkInCustomer, setWalkInCustomer] = useState<Party | null>(null)
   const [tabs, setTabs] = useState<POSTab[]>([
-    { id: 'tab-1', title: 'New Order', cart: [], selectedParty: null, notes: '', isDraft: false, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', additionalChargeItems: [] }
+    { id: 'tab-1', title: 'New Order', cart: [], selectedParty: null, notes: '', isDraft: false, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', invoicePromoId: '', additionalChargeItems: [] }
   ])
   const [activeTabId, setActiveTabId] = useState('tab-1')
   const [searchTerm, setSearchTerm] = useState('')
@@ -428,6 +444,13 @@ export default function POSPage() {
   const [receivedEdited, setReceivedEdited] = useState(false)
   const [loyaltySettings, setLoyaltySettings] = useState<LoyaltySettings | null>(null)
   const [saleDiscount, setSaleDiscount] = useState<SaleDiscountSettings | null>(null)
+  const [promotions, setPromotions] = useState<Promotion[]>([])
+  // Re-evaluates time-window promotions as the clock moves.
+  const [promoClock, setPromoClock] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setPromoClock(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
   const [loyaltyPointsToRedeem, setLoyaltyPointsToRedeem] = useState(0)
   const [redeemPtsOpen, setRedeemPtsOpen] = useState(false)
   const [editingQty, setEditingQty] = useState<{ productId: string; value: string } | null>(null)
@@ -466,6 +489,7 @@ export default function POSPage() {
         loadDrafts(),
         loadLoyaltySettings(),
         loadSaleDiscountSettings(),
+        loadPromotions(),
         loadBusinessSettings(),
       ])
       await hydratePOSSnapshot()
@@ -525,6 +549,18 @@ export default function POSPage() {
 
   const normalizeCardNumber = (raw: string) =>
     raw.trim().toUpperCase().replace(/\s+/g, '-').replace(/-+/g, '-')
+
+  // Promotions are cached for offline billing; live status is evaluated locally.
+  const loadPromotions = async () => {
+    const list = await fetchActivePromotions()
+    if (list) {
+      setPromotions(list)
+      await offlineStorage.setMeta(POS_META_KEYS.PROMOTIONS, list)
+      return
+    }
+    const cached = await offlineStorage.getMeta<unknown[]>(POS_META_KEYS.PROMOTIONS)
+    if (Array.isArray(cached)) setPromotions(cached.map(normalizePromotion))
+  }
 
   const loadSaleDiscountSettings = async () => {
     try {
@@ -773,7 +809,7 @@ export default function POSPage() {
     const finishClose = async () => {
       await offlineStorage.closePOSSession(session.id)
       setSession(null)
-      updateTab(activeTabId, { cart: [], selectedParty: null, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', additionalChargeItems: [] })
+      updateTab(activeTabId, { cart: [], selectedParty: null, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', invoicePromoId: '', additionalChargeItems: [] })
       setIsEditingCustomer(false)
       resetPayment()
       window.location.href = '/dashboard'
@@ -810,13 +846,33 @@ export default function POSPage() {
     }
   }
 
-  const cartLineTotal = (product: Product, quantity: number) =>
+  const cartLineGross = (product: Product, quantity: number) =>
     linePayableTotal(
       product.sale_price,
       quantity,
       productTaxRate(product),
       isProductGstEnabled(product) ? (product.sale_price_with_tax ?? true) : false
     )
+
+  /** Payable line total after the line's discount percent (from an applied promotion). */
+  const cartLineTotal = (product: Product, quantity: number, discount = 0) => {
+    const gross = cartLineGross(product, quantity)
+    const pct = Math.min(100, Math.max(0, Number(discount) || 0))
+    return pct > 0 ? roundMoney(gross * (1 - pct / 100)) : gross
+  }
+
+  /** Re-price a cart line, keeping (or dropping) its applied promotion. */
+  const repriceCartLine = (item: CartItem, quantity: number): CartItem => {
+    let discount = item.discount || 0
+    let promotion_id = item.promotion_id
+    if (promotion_id) {
+      const promo = promotions.find((p) => p.id === promotion_id)
+      const res = promo ? computeLinePromotion(promo, productSaleUnitPrice(item.product), quantity) : null
+      discount = res ? res.percent : 0
+      if (!res) promotion_id = undefined
+    }
+    return { ...item, quantity, discount, promotion_id, total: cartLineTotal(item.product, quantity, discount) }
+  }
 
   const addToCartWithQuantity = async (product: Product, quantity: number): Promise<boolean> => {
     if (!allowNegativeStock && Number(product.stock_qty || 0) <= 0) {
@@ -1011,7 +1067,7 @@ export default function POSPage() {
     updateTab(activeTabId, {
       cart: activeTab.cart.map((item) => {
         if (cartLineKey(item.product.id, item.batch_no) === key) {
-          return { ...item, quantity, total: cartLineTotal(item.product, quantity) }
+          return repriceCartLine(item, quantity)
         }
         return item
       }),
@@ -1061,7 +1117,7 @@ export default function POSPage() {
           item.quantity,
           productTaxRate(item.product),
           isProductGstEnabled(item.product) ? (item.product.sale_price_with_tax ?? true) : false
-        )
+        ) * (1 - Math.min(100, Math.max(0, item.discount || 0)) / 100)
       )
     }, 0)
   }
@@ -1081,8 +1137,25 @@ export default function POSPage() {
   const discountsEnabled = saleDiscount?.is_enabled !== false && isPageEnabled('/discount')
   const autoDiscountMode = discountsEnabled && saleDiscount?.mode === 'auto'
 
+  const livePromotions = useMemo(
+    () => (discountsEnabled ? promotions.filter((p) => promotionLiveAt(p, new Date(promoClock))) : []),
+    [promotions, promoClock, discountsEnabled]
+  )
+  const getInvoicePromo = () =>
+    discountsEnabled && activeTab.invoicePromoId
+      ? livePromotions.find((p) => p.id === activeTab.invoicePromoId && p.scope === 'invoice')
+      : undefined
+  /** Invoice promotion amount, clamped to the store's max-discount limit. */
+  const invoicePromoAmount = (promo: Promotion, base: number) => {
+    const amount = computeInvoicePromotion(promo, base)
+    const limit = saleDiscount?.max_discount_amount ?? 0
+    return limit > 0 ? Math.min(amount, limit) : amount
+  }
+
   const getSaleDiscount = () => {
     if (!discountsEnabled) return 0
+    const promo = getInvoicePromo()
+    if (promo) return invoicePromoAmount(promo, getCartTotal() + getAdditionalCharges())
     if (autoDiscountMode) {
       if (!activeTab.autoDiscountApplied) return 0
       const cap = computeAutoDiscount(saleDiscount, getCartTotal() + getAdditionalCharges())
@@ -1098,6 +1171,7 @@ export default function POSPage() {
   const maxSaleDiscount = discountsEnabled ? (saleDiscount?.max_discount_amount ?? 0) : 0
   const getEnteredSaleDiscount = () => {
     if (!discountsEnabled) return 0
+    if (getInvoicePromo()) return getSaleDiscount()
     if (autoDiscountMode) {
       return activeTab.autoDiscountApplied ? parseMoney(activeTab.autoDiscountValue || '0') : 0
     }
@@ -1139,6 +1213,7 @@ export default function POSPage() {
         has_product: true,
         quantity: item.quantity,
         unit_price: productSaleUnitPrice(item.product),
+        discount_percent: item.discount || 0,
         unit_cost: Number(item.product.purchase_price || 0),
       })),
       saleDiscount + loyaltyDisc,
@@ -1246,6 +1321,118 @@ export default function POSPage() {
       nextSale - prevSale + (nextLoyalty - prevLoyalty)
     )
   }
+
+  // ── Promotions ────────────────────────────────────────────────────────
+  // Billers without the discount permission see offers but cannot apply them
+  // (the API would refuse the sale).
+  const canGiveDiscount = can(user, 'invoices.discount')
+
+  const setCartPromotion = (promo: Promotion | null, predicate: (item: CartItem) => boolean) => {
+    updateTab(activeTabId, {
+      cart: activeTab.cart.map((item) => {
+        if (!predicate(item)) return item
+        if (!promo) {
+          return { ...item, discount: 0, promotion_id: undefined, total: cartLineTotal(item.product, item.quantity, 0) }
+        }
+        const res = computeLinePromotion(promo, productSaleUnitPrice(item.product), item.quantity)
+        if (!res) return item
+        return {
+          ...item,
+          discount: res.percent,
+          promotion_id: promo.id,
+          total: cartLineTotal(item.product, item.quantity, res.percent),
+        }
+      }),
+    })
+  }
+
+  const setInvoicePromotion = (promo: Promotion | null) => {
+    const cartTotal = getCartTotal()
+    const addCharges = getAdditionalCharges()
+    const prevSale = getSaleDiscount()
+    const nextSale = promo ? invoicePromoAmount(promo, cartTotal + addCharges) : (() => {
+      // Falls back to whatever manual / auto discount the tab still holds.
+      if (autoDiscountMode) {
+        if (!activeTab.autoDiscountApplied) return 0
+        return Math.min(parseMoney(activeTab.autoDiscountValue || '0'), computeAutoDiscount(saleDiscount, cartTotal + addCharges))
+      }
+      return computeSaleDiscount(cartTotal, activeTab.discountType || 'amount', activeTab.discountValue || '')
+    })()
+    const prevLoyalty = getLoyaltyDiscount(prevSale)
+    const nextLoyalty = (() => {
+      if (!partyLoyaltyActive()) return 0
+      const { discount } = computeLoyaltyDiscount(
+        loyaltySettings,
+        loyaltyAvailable(loyaltySettings, activeTab.selectedParty),
+        Math.max(0, cartTotal - nextSale + addCharges),
+        loyaltyPointsToRedeem
+      )
+      return discount
+    })()
+    prevLoyaltyDiscountRef.current = nextLoyalty
+    updateTab(activeTabId, { invoicePromoId: promo?.id || '' })
+    syncReceivedToPayable(
+      Math.max(0, Math.round(cartTotal - prevSale + addCharges - prevLoyalty)),
+      Math.max(0, Math.round(cartTotal - nextSale + addCharges - nextLoyalty)),
+      nextSale - prevSale + (nextLoyalty - prevLoyalty)
+    )
+  }
+
+  const applyPromotion = (promo: Promotion) => {
+    if (promo.scope === 'invoice') setInvoicePromotion(promo)
+    else setCartPromotion(promo, (item) => promotionMatchesProduct(promo, item.product))
+  }
+  const removePromotion = (promo: Promotion) => {
+    if (promo.scope === 'invoice') setInvoicePromotion(null)
+    else setCartPromotion(null, (item) => item.promotion_id === promo.id)
+  }
+
+  // Drop line offers on the active bill once they stop running (time window ended).
+  useEffect(() => {
+    const liveIds = new Set(livePromotions.map((p) => p.id))
+    if (!activeTab.cart.some((item) => item.promotion_id && !liveIds.has(item.promotion_id))) return
+    setCartPromotion(null, (item) => !!item.promotion_id && !liveIds.has(item.promotion_id))
+    notifyError('An applied offer has ended and was removed from the bill')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [livePromotions, activeTabId])
+
+  const promotionOffers: PromotionOffer[] = livePromotions
+    .map((p): PromotionOffer => {
+      if (p.scope === 'invoice') {
+        const applied = activeTab.invoicePromoId === p.id
+        const amount = invoicePromoAmount(p, getCartTotal() + getAdditionalCharges())
+        const hint = amount <= 0 && p.min_amount > 0 ? `bill must reach ${formatCurrency(p.min_amount)}` : undefined
+        return { promotion: p, amount, applied, hint }
+      }
+      let potential = 0
+      let appliedAmount = 0
+      let qualifying = 0
+      let appliedLines = 0
+      let matching = 0
+      for (const item of activeTab.cart) {
+        if (!promotionMatchesProduct(p, item.product)) continue
+        matching += 1
+        const res = computeLinePromotion(p, productSaleUnitPrice(item.product), item.quantity)
+        if (!res) continue
+        qualifying += 1
+        potential += res.amount
+        if (item.promotion_id === p.id) {
+          appliedLines += 1
+          appliedAmount += res.amount
+        }
+      }
+      const applied = qualifying > 0 && appliedLines === qualifying
+      const hint =
+        matching === 0
+          ? 'no matching item in cart'
+          : qualifying === 0
+            ? p.min_quantity > 0
+              ? `needs qty ≥ ${p.min_quantity}`
+              : 'not applicable to these items'
+            : undefined
+      return { promotion: p, amount: applied ? appliedAmount : potential, lineCount: qualifying, applied, hint }
+    })
+    .sort((a, b) => Number(b.amount > 0 || b.applied) - Number(a.amount > 0 || a.applied))
 
   const applyPosLoyaltyChange = (nextPoints: number) => {
     const cartTotal = getCartTotal()
@@ -1395,7 +1582,7 @@ export default function POSPage() {
       isDraft: false,
       discountType: 'amount',
       discountValue: '',
-      autoDiscountApplied: false, autoDiscountValue: '',
+      autoDiscountApplied: false, autoDiscountValue: '', invoicePromoId: '',
       additionalChargeItems: [],
     }
     setTabs([...tabs, newTab])
@@ -1435,6 +1622,7 @@ export default function POSPage() {
         discountValue: activeTab.discountValue || '',
         autoDiscountApplied: activeTab.autoDiscountApplied === true,
         autoDiscountValue: activeTab.autoDiscountValue || '',
+        invoicePromoId: activeTab.invoicePromoId || '',
         additionalChargeItems: sanitizeAdditionalChargeItems(activeTab.additionalChargeItems || []),
       }),
       party_id: activeTab.selectedParty?.id,
@@ -1470,7 +1658,7 @@ export default function POSPage() {
 
   const loadDraft = async (draft: POSDraft) => {
     try {
-      const parsed = JSON.parse(draft.cart_data) as CartItem[] | { items?: CartItem[]; discountType?: string; discountValue?: string; autoDiscountApplied?: boolean; autoDiscountValue?: string; additionalCharges?: string; additionalChargeItems?: AdditionalChargeItem[] }
+      const parsed = JSON.parse(draft.cart_data) as CartItem[] | { items?: CartItem[]; discountType?: string; discountValue?: string; autoDiscountApplied?: boolean; autoDiscountValue?: string; invoicePromoId?: string; additionalCharges?: string; additionalChargeItems?: AdditionalChargeItem[] }
       const rawItems = Array.isArray(parsed) ? parsed : (parsed.items || [])
       const cartData = rawItems.map((item) => ({
         ...item,
@@ -1479,7 +1667,7 @@ export default function POSPage() {
           ...item.product,
           purchase_price: products.find((p) => p.id === item.product.id)?.purchase_price ?? item.product.purchase_price,
         },
-        total: cartLineTotal(item.product, item.quantity),
+        total: cartLineTotal(item.product, item.quantity, item.discount),
       }))
       const party = parties.find(p => p.id === draft.party_id)
       const discountType = !Array.isArray(parsed) && parsed.discountType === 'percent' ? 'percent' as const : 'amount' as const
@@ -1500,6 +1688,7 @@ export default function POSPage() {
         discountValue,
         autoDiscountApplied: !Array.isArray(parsed) && parsed.autoDiscountApplied === true,
         autoDiscountValue: !Array.isArray(parsed) && typeof parsed.autoDiscountValue === 'string' ? parsed.autoDiscountValue : '',
+        invoicePromoId: !Array.isArray(parsed) && typeof parsed.invoicePromoId === 'string' ? parsed.invoicePromoId : '',
         additionalChargeItems,
       }
       
@@ -2076,6 +2265,7 @@ export default function POSPage() {
           quantity: item.quantity,
           unit_price: productSaleUnitPrice(item.product),
           tax_rate: productTaxRate(item.product),
+          ...(item.discount ? { discount: item.discount } : {}),
           unit: item.product.unit || 'pcs',
           batch_no: item.batch_no || '',
           exp_date: item.exp_date || null,
@@ -2102,7 +2292,7 @@ export default function POSPage() {
         await offlineStorage.decrementLocalStock(item.product.id, item.quantity, item.batch_no, allowNegativeStock)
       }
 
-      updateTab(activeTabId, { cart: [], selectedParty: null, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', additionalChargeItems: [] })
+      updateTab(activeTabId, { cart: [], selectedParty: null, discountType: 'amount', discountValue: '', autoDiscountApplied: false, autoDiscountValue: '', invoicePromoId: '', additionalChargeItems: [] })
       setIsEditingCustomer(false)
       setEditingQty(null)
       setPaymentSplits([{ mode: 'upi', amount: '' }])
@@ -2146,6 +2336,7 @@ export default function POSPage() {
                 unit_price: item.unit_price,
                 tax_rate: item.tax_rate,
                 total: item.total || 0,
+                ...(item.discount ? { discount_amount: roundMoney(item.unit_price * item.quantity - (item.total || 0)) } : {}),
               })),
               ...(loyaltyPointsToRedeem > 0
                 ? {
@@ -2987,6 +3178,38 @@ export default function POSPage() {
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-1">
+                  {(() => {
+                    if (!discountsEnabled) return null
+                    const applied = item.promotion_id ? livePromotions.find((p) => p.id === item.promotion_id) : undefined
+                    if (applied) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setCartPromotion(null, (it) => cartLineKey(it.product.id, it.batch_no) === cartLineKey(item.product.id, item.batch_no))}
+                          className="mr-auto flex min-w-0 items-center gap-0.5 rounded bg-emerald-50 px-1 py-0.5 text-[10px] font-medium text-emerald-700 hover:text-red-600"
+                          title={`Offer applied: ${applied.name}. Click to remove.`}
+                        >
+                          <Tag className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{applied.name}</span>
+                          <X className="h-3 w-3 shrink-0" />
+                        </button>
+                      )
+                    }
+                    if (!canGiveDiscount) return null
+                    const best = bestLinePromotion(livePromotions, item.product, productSaleUnitPrice(item.product), item.quantity)
+                    if (!best) return null
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setCartPromotion(best.promotion, (it) => cartLineKey(it.product.id, it.batch_no) === cartLineKey(item.product.id, item.batch_no))}
+                        className="mr-auto flex min-w-0 items-center gap-0.5 rounded border border-dashed border-emerald-500 px-1 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-50"
+                        title={`${best.promotion.name}: apply −${formatCurrency(best.result.amount)}`}
+                      >
+                        <Tag className="h-3 w-3 shrink-0" />
+                        <span className="truncate">Offer −{formatCurrency(best.result.amount)}</span>
+                      </button>
+                    )
+                  })()}
                   <Button
                     size="sm"
                     variant="outline"
@@ -3103,6 +3326,18 @@ export default function POSPage() {
           {/* Totals - Compact */}
           {activeTab.cart.length > 0 && (
             <div className="p-2 border-t bg-gray-50 space-y-1">
+              {discountsEnabled && promotionOffers.length > 0 && (
+                <div className="max-h-36 overflow-y-auto">
+                  <PromotionOffers
+                    compact
+                    offers={promotionOffers}
+                    onApply={applyPromotion}
+                    onRemove={removePromotion}
+                    disabled={!canGiveDiscount}
+                    disabledReason="You don't have permission to give discounts"
+                  />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setTotalsExpanded((v) => !v)}
@@ -3131,8 +3366,8 @@ export default function POSPage() {
                   {getSaleDiscount() > 0 && (
                     <div className="flex justify-between text-xs">
                       <span className="text-green-700">
-                        Invoice Discount
-                        {!autoDiscountMode && activeTab.discountType === 'percent' ? ` (${parseMoney(activeTab.discountValue)}%)` : ''}
+                        {getInvoicePromo() ? `Offer: ${getInvoicePromo()!.name}` : 'Invoice Discount'}
+                        {!getInvoicePromo() && !autoDiscountMode && activeTab.discountType === 'percent' ? ` (${parseMoney(activeTab.discountValue)}%)` : ''}
                       </span>
                       <span className="font-medium text-green-700">−{formatCurrency(getSaleDiscount())}</span>
                     </div>
@@ -3161,7 +3396,18 @@ export default function POSPage() {
                     {discountsEnabled && (
                     <div className="flex min-w-0 flex-1 items-center gap-1">
                       <span className="text-xs text-gray-600 shrink-0">Discount</span>
-                      {autoDiscountMode ? (
+                      {getInvoicePromo() ? (
+                        <button
+                          type="button"
+                          onClick={() => setInvoicePromotion(null)}
+                          className="ml-auto flex min-w-0 items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:text-red-600"
+                          title="Remove offer"
+                        >
+                          <Tag className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{getInvoicePromo()!.name}</span>
+                          <X className="h-3 w-3 shrink-0" />
+                        </button>
+                      ) : autoDiscountMode ? (
                         <div className="ml-auto flex items-center gap-1">
                           {autoDiscountEligible(saleDiscount, getCartTotal() + getAdditionalCharges()) ? (
                             activeTab.autoDiscountApplied ? (

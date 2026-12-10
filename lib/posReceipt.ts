@@ -22,6 +22,8 @@ export interface POSReceiptItem {
   unit_price: number
   tax_rate?: number
   total: number
+  /** Line discount (e.g. an applied offer); total is already net of it. */
+  discount_amount?: number
 }
 
 export interface POSReceiptSale {
@@ -149,6 +151,9 @@ export function buildPOSReceiptContent(
     lines.push(truncate(item.description, cols))
     const qty = `${formatQty(item.quantity)}${item.unit ? ` ${item.unit}` : ''}`
     lines.push(stackedItemLine(qty.trim(), money(item.unit_price), money(item.total), cols))
+    if ((item.discount_amount || 0) > 0.004) {
+      lines.push(labelValue('  Offer', `-${money(item.discount_amount || 0)}`, cols))
+    }
   }
 
   lines.push(weak)

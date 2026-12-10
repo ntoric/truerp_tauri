@@ -79,6 +79,17 @@ import {
   describeAutoDiscount,
 } from '@/lib/saleDiscount'
 import { useDiscount } from '@/hooks/useDiscount'
+import {
+  billMoment,
+  computeInvoicePromotion,
+  computeLinePromotion,
+  fetchActivePromotions,
+  promotionLiveAt,
+  promotionMatchesProduct,
+  bestLinePromotion,
+  type Promotion,
+} from '@/lib/promotions'
+import PromotionOffers, { type PromotionOffer } from '@/components/discount/PromotionOffers'
 
 interface Party {
   id: string
@@ -129,6 +140,8 @@ interface InvoiceItem {
   batch_no: string
   exp_date: string
   enable_batching?: boolean
+  /** Promotion whose discount fills this line's discount %, if one was applied. */
+  promotion_id?: string
 }
 
 interface StockShortage {
@@ -194,6 +207,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   const { settings: saleDiscount, isDiscountEnabled } = useDiscount()
   const [autoDiscountApplied, setAutoDiscountApplied] = useState(false)
   const [autoDiscountValue, setAutoDiscountValue] = useState('')
+  // Scheduled promotions offered while billing; the biller applies them.
+  const [promotions, setPromotions] = useState<Promotion[]>([])
+  const [appliedInvoicePromoId, setAppliedInvoicePromoId] = useState('')
   const [chargeItems, setChargeItems] = useState<AdditionalChargeItem[]>([])
   const [autoRoundOff, setAutoRoundOff] = useState(true)
   const [amountPaidEdited, setAmountPaidEdited] = useState(false)
@@ -977,6 +993,25 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       }
     }
 
+    // Promotion discounts: typing a discount or switching the product drops
+    // the promotion; quantity/price changes recompute it.
+    const linePromoId = newItems[index].promotion_id
+    if (linePromoId) {
+      if (field === 'discount') {
+        newItems[index].promotion_id = undefined
+      } else if (field === 'product_id' && items[index]?.product_id !== value) {
+        newItems[index].promotion_id = undefined
+        newItems[index].discount = 0
+      } else if (field === 'quantity' || field === 'unit_price') {
+        const promo = promotions.find((p) => p.id === linePromoId)
+        const res = promo
+          ? computeLinePromotion(promo, parseMoney(newItems[index].unit_price), parseItemNumber(newItems[index].quantity))
+          : null
+        newItems[index].discount = res ? res.percent : 0
+        if (!res) newItems[index].promotion_id = undefined
+      }
+    }
+
     // Recalculate totals - always tax on top of unit_price
     const qty = parseItemNumber(newItems[index].quantity)
     const price = parseMoney(newItems[index].unit_price)
@@ -1106,6 +1141,65 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     .map((item, index) => (isBlankLine(item) || parseItemNumber(item.quantity) > 0 ? -1 : index))
     .filter((index) => index >= 0)
   const zeroQtyMessage = 'Quantity must be greater than 0'
+  // ── Promotions ────────────────────────────────────────────────────────
+  // Invoices are evaluated on their bill date at the current clock time.
+  const livePromotions = useMemo(
+    () => (isDiscountEnabled ? promotions.filter((p) => promotionLiveAt(p, billMoment(date))) : []),
+    [promotions, date, isDiscountEnabled]
+  )
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
+  const lineProduct = (item: InvoiceItem) =>
+    item.product_id ? { id: item.product_id, category: productById.get(item.product_id)?.category } : null
+  // The API refuses discounts from users without this permission (estimates excepted).
+  const canGiveDiscount = isEstimateOnly || can(currentUser, 'invoices.discount')
+
+  const setLinesPromotion = (promo: Promotion | null, predicate: (item: InvoiceItem, index: number) => boolean) => {
+    setItems((prev) =>
+      prev.map((item, index) => {
+        if (!predicate(item, index)) return item
+        if (!promo) return applyTaxToInvoiceItem({ ...item, discount: 0, promotion_id: undefined }, isInterState)
+        const res = computeLinePromotion(promo, parseMoney(item.unit_price), parseItemNumber(item.quantity))
+        if (!res) return item
+        return applyTaxToInvoiceItem({ ...item, discount: res.percent, promotion_id: promo.id }, isInterState)
+      })
+    )
+  }
+  const applyPromotion = (promo: Promotion) => {
+    if (promo.scope === 'invoice') {
+      setAppliedInvoicePromoId(promo.id)
+      return
+    }
+    setLinesPromotion(promo, (item) => promotionMatchesProduct(promo, lineProduct(item)))
+  }
+  const removePromotion = (promo: Promotion) => {
+    if (promo.scope === 'invoice') {
+      setAppliedInvoicePromoId('')
+      return
+    }
+    setLinesPromotion(null, (item) => item.promotion_id === promo.id)
+  }
+
+  useEffect(() => {
+    if (!isDiscountEnabled) return
+    let cancelled = false
+    fetchActivePromotions().then((list) => {
+      if (!cancelled && list) setPromotions(list)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isDiscountEnabled])
+
+  // Drop line promotions that no longer run on the bill date (date changed).
+  useEffect(() => {
+    if (promotions.length === 0) return
+    const liveIds = new Set(livePromotions.map((p) => p.id))
+    if (!items.some((item) => item.promotion_id && !liveIds.has(item.promotion_id))) return
+    setLinesPromotion(null, (item) => !!item.promotion_id && !liveIds.has(item.promotion_id))
+    notifyError('Some applied offers do not run on this date and were removed')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [livePromotions])
+
   const subTotal = items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0)
   const discountTotal = isDiscountEnabled
     ? items.reduce((sum, item) => sum + (item.quantity * item.unit_price * (item.discount / 100)), 0)
@@ -1128,11 +1222,20 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     (saleDiscount?.max_discount_amount ?? 0) > 0
       ? Math.max(saleDiscount.max_discount_amount, storedInvoiceDiscount)
       : 0
-  const effectiveInvoiceDiscount = effectiveInvoiceDiscountRaw
+  // An applied invoice promotion replaces the manual / auto invoice discount.
+  // It is clamped to the max-discount limit rather than flagged.
+  const appliedInvoicePromo = appliedInvoicePromoId
+    ? livePromotions.find((p) => p.id === appliedInvoicePromoId && p.scope === 'invoice')
+    : undefined
+  const invoicePromoAmount = appliedInvoicePromo ? computeInvoicePromotion(appliedInvoicePromo, saleDiscountBase) : 0
+  const invoicePromoDiscount = maxInvoiceDiscount > 0 ? Math.min(invoicePromoAmount, maxInvoiceDiscount) : invoicePromoAmount
+  const effectiveInvoiceDiscount = appliedInvoicePromo ? invoicePromoDiscount : effectiveInvoiceDiscountRaw
   // Discount the user typed (before any clamping), checked against the
   // super-admin max-discount limit so we can show a validation error.
   const enteredInvoiceDiscount = !isDiscountEnabled
     ? 0
+    : appliedInvoicePromo
+      ? invoicePromoDiscount
     : discountModeAuto
       ? (autoDiscountApplied ? parseMoney(autoDiscountValue || '0') : 0)
       : invoiceDiscount
@@ -1140,6 +1243,45 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     maxInvoiceDiscount > 0 && enteredInvoiceDiscount > maxInvoiceDiscount + 0.005
       ? `Discount cannot exceed the maximum allowed amount of ${formatCurrency(maxInvoiceDiscount)}`
       : ''
+
+  const promotionOffers: PromotionOffer[] = livePromotions
+    .map((p): PromotionOffer => {
+      if (p.scope === 'invoice') {
+        const applied = appliedInvoicePromo?.id === p.id
+        const raw = applied ? effectiveInvoiceDiscount : computeInvoicePromotion(p, saleDiscountBase)
+        const amount = maxInvoiceDiscount > 0 ? Math.min(raw, maxInvoiceDiscount) : raw
+        const hint = amount <= 0 && p.min_amount > 0 ? `bill must reach ${formatCurrency(p.min_amount)}` : undefined
+        return { promotion: p, amount, applied, hint }
+      }
+      let potential = 0
+      let appliedAmount = 0
+      let qualifying = 0
+      let appliedLines = 0
+      let matching = 0
+      for (const item of items) {
+        if (!promotionMatchesProduct(p, lineProduct(item))) continue
+        matching += 1
+        const res = computeLinePromotion(p, parseMoney(item.unit_price), parseItemNumber(item.quantity))
+        if (!res) continue
+        qualifying += 1
+        potential += res.amount
+        if (item.promotion_id === p.id) {
+          appliedLines += 1
+          appliedAmount += res.amount
+        }
+      }
+      const applied = qualifying > 0 && appliedLines === qualifying
+      const hint =
+        matching === 0
+          ? 'no matching item on this bill'
+          : qualifying === 0
+            ? p.min_quantity > 0
+              ? `needs qty ≥ ${p.min_quantity}`
+              : 'not applicable to these items'
+            : undefined
+      return { promotion: p, amount: applied ? appliedAmount : potential, lineCount: qualifying, applied, hint }
+    })
+    .sort((a, b) => Number(b.amount > 0 || b.applied) - Number(a.amount > 0 || a.applied))
 
   const applyAutoDiscount = () => {
     setAutoDiscountApplied(true)
@@ -1711,7 +1853,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       const title = `${docName} - ${parties.find(p => p.id === partyId)?.name || 'Untitled'}`
       const formData = {
         invoiceNumber, partyId, date, paymentTerms, dueDate, isInterState,
-        notes, terms, invoiceDiscount, autoDiscountApplied, autoDiscountValue, additionalCharges, additionalChargeItems: chargeItems, autoRoundOff,
+        notes, terms, invoiceDiscount, autoDiscountApplied, autoDiscountValue, appliedInvoicePromoId, additionalCharges, additionalChargeItems: chargeItems, autoRoundOff,
         amountPaid: effectiveAmountPaid, amountPaidEdited, paymentMode, paymentSplits, signature, items
       }
       const res = await apiFetch('/drafts', {
@@ -1746,6 +1888,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
         setInvoiceDiscount(draftData.invoiceDiscount || 0)
         setAutoDiscountApplied(draftData.autoDiscountApplied === true)
         setAutoDiscountValue(draftData.autoDiscountValue || '')
+        setAppliedInvoicePromoId(typeof draftData.appliedInvoicePromoId === 'string' ? draftData.appliedInvoicePromoId : '')
         setChargeItems(hydrateAdditionalCharges(draftData.additionalChargeItems, draftData.additionalCharges || 0))
         setAutoRoundOff(draftData.autoRoundOff !== undefined ? draftData.autoRoundOff : true)
         const draftSplits = Array.isArray(draftData.paymentSplits) && draftData.paymentSplits.length
@@ -2128,6 +2271,37 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                                 onChange={(e) => updateItem(index, 'discount', e.target.value)}
                                 className="h-8 w-full min-w-0 text-right"
                               />
+                              {(() => {
+                                if (!canGiveDiscount) return null
+                                const applied = item.promotion_id ? livePromotions.find((p) => p.id === item.promotion_id) : undefined
+                                if (applied) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => setLinesPromotion(null, (_it, i) => i === index)}
+                                      className="mt-0.5 flex w-full items-center justify-end gap-0.5 text-[10px] font-medium text-emerald-700 hover:text-red-600"
+                                      title={`Offer applied: ${applied.name}. Click to remove.`}
+                                    >
+                                      <Tag className="h-3 w-3 shrink-0" />
+                                      <span className="truncate">{applied.name}</span>
+                                      <X className="h-3 w-3 shrink-0" />
+                                    </button>
+                                  )
+                                }
+                                const best = bestLinePromotion(livePromotions, lineProduct(item), parseMoney(item.unit_price), parseItemNumber(item.quantity))
+                                if (!best) return null
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => setLinesPromotion(best.promotion, (_it, i) => i === index)}
+                                    className="mt-0.5 flex w-full items-center justify-end gap-0.5 text-[10px] font-medium text-emerald-700 hover:underline"
+                                    title={`${best.promotion.name}: apply −${formatCurrency(best.result.amount)}`}
+                                  >
+                                    <Tag className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">Offer −{formatCurrency(best.result.amount)}</span>
+                                  </button>
+                                )
+                              })()}
                             </td>
                           )}
                           <td className="px-1 py-2">
@@ -2279,6 +2453,37 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                                 onChange={(e) => updateItem(index, 'discount', e.target.value)}
                                 className="h-8 w-full text-right"
                               />
+                              {(() => {
+                                if (!canGiveDiscount) return null
+                                const applied = item.promotion_id ? livePromotions.find((p) => p.id === item.promotion_id) : undefined
+                                if (applied) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => setLinesPromotion(null, (_it, i) => i === index)}
+                                      className="flex w-full items-center gap-0.5 text-[11px] font-medium text-emerald-700 hover:text-red-600"
+                                      title={`Offer applied: ${applied.name}. Click to remove.`}
+                                    >
+                                      <Tag className="h-3 w-3 shrink-0" />
+                                      <span className="truncate">{applied.name}</span>
+                                      <X className="h-3 w-3 shrink-0" />
+                                    </button>
+                                  )
+                                }
+                                const best = bestLinePromotion(livePromotions, lineProduct(item), parseMoney(item.unit_price), parseItemNumber(item.quantity))
+                                if (!best) return null
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => setLinesPromotion(best.promotion, (_it, i) => i === index)}
+                                    className="flex w-full items-center gap-0.5 text-[11px] font-medium text-emerald-700 hover:underline"
+                                    title={`${best.promotion.name}: apply −${formatCurrency(best.result.amount)}`}
+                                  >
+                                    <Tag className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">Offer −{formatCurrency(best.result.amount)}</span>
+                                  </button>
+                                )
+                              })()}
                             </div>
                           )}
                           <div className="space-y-1">
@@ -2414,10 +2619,32 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                     <AdditionalChargeItemsInput items={chargeItems} onChange={setChargeItems} hideAddButton />
                   </div>
                 )}
+                {isDiscountEnabled && promotionOffers.length > 0 && (
+                  <PromotionOffers
+                    offers={promotionOffers}
+                    onApply={applyPromotion}
+                    onRemove={removePromotion}
+                    disabled={!canGiveDiscount}
+                    disabledReason="You don't have permission to give discounts"
+                  />
+                )}
                 {isDiscountEnabled && (
                 <div className="space-y-2">
                   <Label>{docName} Discount</Label>
-                  {discountModeAuto ? (
+                  {appliedInvoicePromo ? (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1 truncate text-sm font-medium text-emerald-800">
+                          <Tag className="h-3.5 w-3.5 shrink-0" />
+                          {appliedInvoicePromo.name}
+                        </p>
+                        <p className="text-xs text-emerald-700">−{formatCurrency(invoicePromoDiscount)}</p>
+                      </div>
+                      <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setAppliedInvoicePromoId('')}>
+                        Remove
+                      </Button>
+                    </div>
+                  ) : discountModeAuto ? (
                     <div className="space-y-1.5">
                       {autoDiscountEligible(saleDiscount, saleDiscountBase) ? (
                         autoDiscountApplied ? (

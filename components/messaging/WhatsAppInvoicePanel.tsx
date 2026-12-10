@@ -55,6 +55,8 @@ export function whatsAppSettingsPayload(s: WhatsAppInvoiceSettings) {
     country_code: s.country_code,
     send_for_pos: s.send_for_pos,
     send_for_non_pos: s.send_for_non_pos,
+    notify_owner_on_invoice: !!s.notify_owner_on_invoice,
+    owner_phones: s.owner_phones ?? '',
     pdf_link_ttl_minutes: s.pdf_link_ttl_minutes,
   }
 }
@@ -287,6 +289,37 @@ export default function WhatsAppInvoicePanel({
                   onCheckedChange={(v) => update('send_for_non_pos', v)}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+              <div>
+                <CardTitle className="text-base">Send a copy of every sale</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Every POS sale and sales invoice is also sent to these numbers, e.g. the owner or accounts team. Works
+                  even when customer messages are off.
+                </p>
+              </div>
+              <Switch
+                checked={!!settings.notify_owner_on_invoice}
+                onCheckedChange={(v) => update('notify_owner_on_invoice', v)}
+                aria-label="Send a copy of every sale on WhatsApp"
+              />
+            </CardHeader>
+            <CardContent className="space-y-1.5">
+              <Label htmlFor="wa-owner-phones">WhatsApp numbers</Label>
+              <Textarea
+                id="wa-owner-phones"
+                rows={2}
+                value={settings.owner_phones ?? ''}
+                onChange={(e) => update('owner_phones', e.target.value)}
+                placeholder="e.g. 9876543210, 9812345678"
+              />
+              <p className="text-xs text-muted-foreground">
+                Comma or one per line, up to 10. 10-digit numbers get country code {settings.country_code || '91'}. Uses
+                the same approved template as the customer message; each copy is a paid template message.
+              </p>
             </CardContent>
           </Card>
 

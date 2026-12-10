@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle, Loader2, MessageCircle, Save } from 'lucide-react'
+import { AlertTriangle, CheckCircle, Loader2, MessageCircle, RefreshCw, Save, Wallet } from 'lucide-react'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +28,17 @@ interface WhatsAppGateway {
 }
 
 const PATH = '/developer-settings/integrations/whatsapp-gateway'
+const WALLET_PATH = `${PATH}/fast2sms-wallet`
+
+// GET .../fast2sms-wallet: live balance for the saved Fast2SMS key.
+interface Fast2SMSWallet {
+  balance: number
+  currency: string
+  sms_count?: number | null
+  fetched_at: string
+}
+
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })
 
 /**
  * Gateway credentials for WhatsApp invoice and party statement messages,
@@ -42,6 +53,27 @@ export default function WhatsAppGatewayCard({ onSaved }: { onSaved?: () => void 
   const [phoneNumberId, setPhoneNumberId] = useState('')
   const [accountSid, setAccountSid] = useState('')
   const [saving, setSaving] = useState(false)
+  const [wallet, setWallet] = useState<Fast2SMSWallet | null>(null)
+  const [walletError, setWalletError] = useState('')
+  const [walletLoading, setWalletLoading] = useState(false)
+
+  const showWallet = gateway?.provider === 'fast2sms' && gateway.has_api_key
+
+  const loadWallet = useCallback(async () => {
+    setWalletLoading(true)
+    setWalletError('')
+    try {
+      const res = await apiFetch(WALLET_PATH)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Failed to load Fast2SMS wallet balance')
+      setWallet(data)
+    } catch (e) {
+      setWallet(null)
+      setWalletError(e instanceof Error ? e.message : 'Failed to load Fast2SMS wallet balance')
+    } finally {
+      setWalletLoading(false)
+    }
+  }, [])
 
   const apply = (g: WhatsAppGateway) => {
     setGateway(g)
@@ -60,6 +92,15 @@ export default function WhatsAppGatewayCard({ onSaved }: { onSaved?: () => void 
       })
       .catch((e) => notifyError(e instanceof Error ? e.message : 'Failed to load WhatsApp gateway'))
   }, [])
+
+  // Refetch whenever the saved connection changes (load, save, key swap).
+  useEffect(() => {
+    if (showWallet) void loadWallet()
+    else {
+      setWallet(null)
+      setWalletError('')
+    }
+  }, [showWallet, gateway?.api_key_hint, loadWallet])
 
   if (!gateway) {
     return (
@@ -143,6 +184,40 @@ export default function WhatsAppGatewayCard({ onSaved }: { onSaved?: () => void 
           <p className="flex items-center gap-2 text-sm text-amber-700">
             <AlertTriangle className="h-4 w-4" /> Not connected{gateway.missing_reason ? `: ${gateway.missing_reason}` : ''}
           </p>
+        )}
+
+        {showWallet && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+            <div className="flex items-center gap-3">
+              <Wallet className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="text-xs text-muted-foreground">Fast2SMS wallet balance</p>
+                {walletLoading && !wallet ? (
+                  <Loader2 className="mt-1 h-4 w-4 animate-spin text-muted-foreground" />
+                ) : wallet ? (
+                  <p className="text-lg font-semibold tabular-nums">
+                    {inr.format(wallet.balance)}
+                    {wallet.sms_count != null && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        ≈ {wallet.sms_count.toLocaleString('en-IN')} SMS
+                      </span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-sm text-red-600">{walletError || 'Unavailable'}</p>
+                )}
+                {wallet && (
+                  <p className="text-xs text-muted-foreground">
+                    Updated {new Date(wallet.fetched_at).toLocaleTimeString()}
+                  </p>
+                )}
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => void loadWallet()} disabled={walletLoading}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${walletLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
