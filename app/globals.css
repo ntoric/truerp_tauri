@@ -87,13 +87,13 @@
   }
 
   html.has-bottom-menubar {
-    --app-bottom-nav-h: 3.5rem;
+    --app-bottom-nav-h: var(--app-bottom-bar-size);
     --app-bottom-nav-offset: calc(var(--app-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
   }
 
   @media (min-width: 768px) {
     html.has-bottom-menubar {
-      --app-bottom-nav-h: 3.25rem;
+      --app-bottom-nav-h: var(--app-bottom-bar-size);
       --app-bottom-nav-offset: calc(var(--app-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
     }
   }
@@ -940,3 +940,274 @@ html.dark[data-color-theme='monochrome'] button[role='switch'][data-state='check
   .gr-lens .ra, .gr-lens .rb, .gr-lens .ga, .gr-lens .gb, .gr-lens .leaf { animation: none; }
   .gr-lens .ra, .gr-lens .rb { stroke-dashoffset: 0; }
 }
+
+/* ==========================================================
+   Appearance — extended customisation (lib/appearancePrefs.ts)
+   Every rule keys off a data attribute on <html>; the default
+   value of each attribute matches the stock look, so only
+   non-default choices have rules here.
+   ========================================================== */
+
+/* ---------- Type scale (Text, buttons & icons) ---------- */
+:root {
+  --fs-heading: 1.5rem;
+  --fs-subheading: 1.125rem;
+  --fs-body: 0.875rem;
+  --fs-caption: 0.75rem;
+  --nav-icon: 1.375rem;
+  --btn-h: 2.25rem;
+  --btn-px: 1rem;
+  --btn-fs: var(--fs-body);
+}
+.app-nav-icon { width: var(--nav-icon); height: var(--nav-icon); }
+.app-nav-icon-sm { width: calc(var(--nav-icon) - 0.25rem); height: calc(var(--nav-icon) - 0.25rem); }
+
+/* ---------- Button size (default-size buttons only) ---------- */
+html[data-button-size='sm'] { --btn-h: 2rem; --btn-px: 0.75rem; --btn-fs: 0.8125rem; }
+html[data-button-size='lg'] { --btn-h: 2.75rem; --btn-px: 1.375rem; --btn-fs: 0.9375rem; }
+
+/* ---------- High-contrast borders ---------- */
+html[data-contrast='high'] {
+  --border: 330 5% 78%;
+  --input: 345 5% 60%;
+  --muted-foreground: 349 8% 32%;
+}
+html.dark[data-contrast='high'] {
+  --border: 350 7% 34%;
+  --input: 350 6% 46%;
+  --muted-foreground: 0 0% 78%;
+}
+html[data-contrast='high'] :is(.gr-card, .bg-card.shadow-gr-sm, .bg-card.shadow-gr-xs) {
+  box-shadow: 0 0 0 1px hsl(var(--border)), var(--shadow-xs);
+}
+
+/* ---------- Card surface ---------- */
+html[data-card-style='border'] {
+  --shadow-xs: 0 0 0 1px hsl(var(--border));
+  --shadow-sm: 0 0 0 1px hsl(var(--border));
+}
+html[data-card-style='flat'] {
+  --shadow-xs: none;
+  --shadow-sm: none;
+}
+html[data-card-style='flat'] .gr-card { border-color: transparent; }
+html[data-card-style='glass'] body {
+  background-image:
+    radial-gradient(60rem 40rem at 0% 0%, hsl(var(--theme-100) / 0.7), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 100%, hsl(var(--theme-200) / 0.45), transparent 60%);
+  background-attachment: fixed;
+}
+html.dark[data-card-style='glass'] body {
+  background-image:
+    radial-gradient(60rem 40rem at 0% 0%, hsl(var(--theme-700) / 0.22), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 100%, hsl(var(--theme-800) / 0.2), transparent 60%);
+}
+html[data-card-style='glass'] :is(.gr-card, .bg-card.shadow-gr-sm) {
+  background-color: hsl(var(--card) / 0.62);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 8px 28px hsl(var(--theme-900) / 0.08);
+}
+html.dark[data-card-style='glass'] :is(.gr-card, .bg-card.shadow-gr-sm) {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 28px rgb(0 0 0 / 0.35);
+}
+
+/* ---------- Table design ---------- */
+html[data-table-style='tint'] .table-scroll thead { background-color: hsl(var(--theme-50)); }
+html[data-table-style='tint'] .table-scroll thead th { color: hsl(var(--theme-700)); font-weight: 600; }
+html.dark[data-table-style='tint'] .table-scroll thead { background-color: hsl(var(--theme-950)); }
+html.dark[data-table-style='tint'] .table-scroll thead th { color: hsl(var(--theme-200)); }
+
+html[data-table-style='brand'] .table-scroll thead {
+  background-color: hsl(var(--grad-mid));
+  background-image: linear-gradient(90deg, hsl(var(--grad-start)), hsl(var(--grad-end)));
+  box-shadow: none;
+}
+html[data-table-style='brand'] .table-scroll thead th { background: transparent; color: #fff; font-weight: 600; }
+html[data-table-style='brand'] .table-scroll thead th :is(svg, button, a, span) { color: inherit; }
+
+html[data-table-style='airy'] .table-scroll thead { background-color: hsl(var(--card)); }
+html[data-table-style='airy'] .table-scroll thead th {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: calc(var(--fs-caption) - 0.0625rem);
+  font-weight: 600;
+}
+html[data-table-style='airy'] .table-scroll td { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+html[data-table-style='airy'] .table-scroll tbody tr { border-color: hsl(var(--border) / 0.5); }
+
+html[data-gridlines='true'] .table-scroll :is(th, td):not(:first-child) {
+  border-left: 1px solid hsl(var(--border));
+}
+
+/* ---------- Tab selector ---------- */
+html[data-tab-full='true'] .gr-tabs { display: flex; width: 100%; }
+html[data-tab-full='true'] .gr-tabs > .gr-tab { flex: 1 1 0%; }
+
+html[data-tab-size='compact'] .gr-tab { padding-top: 0.3rem; padding-bottom: 0.3rem; font-size: var(--fs-caption); }
+html[data-tab-size='compact'] .gr-tabs:not([data-variant='line']) .gr-tab { padding-left: 0.75rem; padding-right: 0.75rem; }
+html[data-tab-size='compact'] .gr-tabs { min-height: 0; }
+html[data-tab-size='spacious'] .gr-tab { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+html[data-tab-size='spacious'] .gr-tabs:not([data-variant='line']) .gr-tab { padding-left: 1.4rem; padding-right: 1.4rem; }
+
+/* Shared reset for every non-adaptive style: both variants render the chosen look. */
+html[data-tab-style]:not([data-tab-style='adaptive']) .gr-tab::after { content: none; }
+html[data-tab-style]:not([data-tab-style='adaptive']) .gr-tab[data-state='active'] { animation: none; }
+
+/* Brand underline */
+html[data-tab-style='underline'] .gr-tabs {
+  gap: 1.5rem; padding: 0 0 2px; border: 0; border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0; background: transparent;
+}
+html[data-tab-style='underline'] .gr-tab {
+  padding-left: 0.25rem; padding-right: 0.25rem; border-radius: 0; background: transparent; box-shadow: none;
+}
+html[data-tab-style='underline'] .gr-tab[data-state='active'] { color: hsl(var(--primary)); background: transparent; box-shadow: none; }
+html[data-tab-style='underline'] .gr-tab[data-state='active']::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; border-radius: 2px;
+  background: hsl(var(--primary)); opacity: 1;
+}
+
+/* Soft pills */
+html[data-tab-style='pills'] .gr-tabs { gap: 0.375rem; padding: 0; border: 0; background: transparent; border-radius: 0; }
+html[data-tab-style='pills'] .gr-tab { border-radius: 9999px; padding-left: 1rem; padding-right: 1rem; background: transparent; box-shadow: none; }
+html[data-tab-style='pills'] .gr-tab:hover { background: hsl(var(--accent)); }
+html[data-tab-style='pills'] .gr-tab[data-state='active'] { background: hsl(var(--theme-500) / 0.12); color: hsl(var(--primary)); box-shadow: none; }
+
+/* Brand filled */
+html[data-tab-style='filled'] .gr-tabs {
+  gap: 0.25rem; padding: 0.25rem; border: 1px solid hsl(var(--border)); border-radius: 9999px; background: hsl(var(--surface-2));
+}
+html[data-tab-style='filled'] .gr-tab { border-radius: 9999px; padding-left: 1rem; padding-right: 1rem; box-shadow: none; }
+html[data-tab-style='filled'] .gr-tab[data-state='active'] {
+  background-image: linear-gradient(135deg, hsl(var(--btn-start)), hsl(var(--btn-end)));
+  color: hsl(var(--primary-foreground)); box-shadow: var(--shadow-accent);
+}
+
+/* Card tabs */
+html[data-tab-style='cards'] .gr-tabs {
+  gap: 0.25rem; padding: 0; border: 0; border-bottom: 1px solid hsl(var(--border)); border-radius: 0; background: transparent;
+  align-items: flex-end;
+}
+html[data-tab-style='cards'] .gr-tab {
+  margin-bottom: -1px; padding-left: 1rem; padding-right: 1rem; border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0; background: transparent; box-shadow: none;
+}
+html[data-tab-style='cards'] .gr-tab[data-state='active'] {
+  background: hsl(var(--card)); border-color: hsl(var(--border)); color: hsl(var(--primary));
+  box-shadow: 0 1px 0 hsl(var(--card));
+}
+
+/* Tinted chips */
+html[data-tab-style='chips'] .gr-tabs { gap: 0.5rem; padding: 0; border: 0; background: transparent; border-radius: 0; }
+html[data-tab-style='chips'] .gr-tab {
+  border-radius: var(--r-md); padding-left: 0.875rem; padding-right: 0.875rem;
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card)); box-shadow: none;
+}
+html[data-tab-style='chips'] .gr-tab[data-state='active'] {
+  background: hsl(var(--theme-50)); border-color: hsl(var(--theme-300)); color: hsl(var(--theme-700)); box-shadow: none;
+}
+html.dark[data-tab-style='chips'] .gr-tab[data-state='active'] {
+  background: hsl(var(--theme-500) / 0.15); border-color: hsl(var(--theme-500) / 0.5); color: hsl(var(--theme-200));
+}
+
+/* ---------- Empty states (components/ui/premium-empty.tsx) ---------- */
+html[data-empty-style='dashed'] .gr-empty {
+  box-shadow: none; border: 1.5px dashed hsl(var(--border)); background: transparent;
+}
+html[data-empty-style='tint'] .gr-empty { box-shadow: none; background: hsl(var(--theme-500) / 0.06); }
+html[data-empty-style='minimal'] .gr-empty { box-shadow: none; background: transparent; padding-top: 2rem; padding-bottom: 2rem; }
+html[data-empty-style='minimal'] .gr-empty-icon { background: transparent; box-shadow: none; }
+html:is([data-empty-style='dashed'], [data-empty-style='tint'], [data-empty-style='minimal']) :is(.gr-empty-wash, .gr-empty-spark) {
+  display: none;
+}
+html[data-empty-align='left'] .gr-empty { align-items: flex-start; text-align: left; }
+html[data-empty-align='left'] .gr-empty-spark { display: none; }
+html[data-empty-icon='false'] .gr-empty-icon { display: none; }
+html[data-empty-icon='false'] .gr-empty-title { margin-top: 0; }
+html[data-empty-action='false'] .gr-empty-action { display: none; }
+
+/* ---------- Toast notifications (components/ui/toast.tsx) ---------- */
+html[data-toast-style='ink'] .gr-toast {
+  background: hsl(var(--theme-950)); border-color: transparent; color: #fff;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.dark[data-toast-style='ink'] .gr-toast { background: #0b0a0a; border-color: rgb(255 255 255 / 0.1); }
+html[data-toast-style='glass'] .gr-toast {
+  background: hsl(var(--card) / 0.55);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+}
+html[data-toast-style='accent'] .gr-toast {
+  background-image: linear-gradient(135deg, hsl(var(--btn-start)), hsl(var(--btn-end)));
+  border-color: transparent; color: hsl(var(--primary-foreground));
+}
+html[data-toast-style='accent'] .gr-toast::before { display: none; }
+html:is([data-toast-style='ink'], [data-toast-style='accent']) .gr-toast :is(.gr-toast-title, .gr-toast-icon, .gr-toast-close) { color: inherit; }
+html:is([data-toast-style='ink'], [data-toast-style='accent']) .gr-toast .gr-toast-desc { color: inherit; opacity: 0.78; }
+
+.gr-toast-progress { display: none; }
+html[data-toast-progress='true'] .gr-toast-progress {
+  display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: currentColor; opacity: 0.35; transform-origin: left;
+  animation-name: gr-toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards;
+}
+.gr-toast:hover .gr-toast-progress, .gr-toast:focus-within .gr-toast-progress { animation-play-state: paused; }
+@keyframes gr-toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---------- Topbar on a dark fill (gradient / ink designs) ---------- */
+.topbar-on-dark :is(.text-slate-800, .text-slate-900, .text-heading, .text-foreground) { color: #fff !important; }
+.topbar-on-dark :is(.text-slate-500, .text-slate-600, .text-muted-foreground) { color: rgb(255 255 255 / 0.75) !important; }
+.topbar-on-dark :is(.bg-tint, .bg-surface-2) { background-color: rgb(255 255 255 / 0.14) !important; color: #fff !important; }
+.topbar-on-dark .border-border { border-color: rgb(255 255 255 / 0.22) !important; }
+.topbar-on-dark .bg-slate-200 { background-color: rgb(255 255 255 / 0.25) !important; }
+.topbar-on-dark :is(.hover\:bg-accent:hover, .hover\:bg-card:hover) { background-color: rgb(255 255 255 / 0.16) !important; color: #fff !important; }
+.topbar-on-dark .gr-topbar-cta { background: #fff; color: hsl(var(--theme-700)); }
+.topbar-on-dark kbd { background: rgb(255 255 255 / 0.18) !important; border-color: transparent !important; color: #fff !important; }
+.topbar-on-dark .bg-button-gradient:not(.gr-topbar-cta) { background: rgb(255 255 255 / 0.2); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
+
+/* ---------- Bottom bar (components/layout/BottomMenubar.tsx) ----------
+   --app-bottom-bar-size is the bar's height whether or not it is mounted yet;
+   --app-bottom-nav-h/-offset (above) only switch on with .has-bottom-menubar. */
+:root { --app-bottom-bar-size: 3.5rem; }
+html[data-bottombar-size='compact'] { --app-bottom-bar-size: 3.25rem; }
+html[data-bottombar-size='comfortable'] { --app-bottom-bar-size: 4rem; }
+@media (min-width: 768px) {
+  :root { --app-bottom-bar-size: 3.25rem; }
+  html[data-bottombar-size='compact'] { --app-bottom-bar-size: 2.75rem; }
+  html[data-bottombar-size='comfortable'] { --app-bottom-bar-size: 3.75rem; }
+  /* Hidden on desktop: no bar, no reserved space; phones keep it for navigation. */
+  html[data-bottombar-desktop='false'] { --app-bottom-bar-size: 0px; }
+  html[data-bottombar-desktop='false'] .app-bottom-menubar { display: none; }
+}
+
+/* Dark-fill bars (gradient / ink): idle buttons go light, active turns white. */
+.topbar-on-dark :is(.hover\:text-slate-900:hover, .hover\:text-blue-700:hover) { color: #fff !important; }
+.topbar-on-dark .hover\:bg-slate-900\/\[0\.06\]:hover { background-color: rgb(255 255 255 / 0.14) !important; }
+.topbar-on-dark .gr-bar-active { background: #fff !important; color: hsl(var(--theme-700)) !important; box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35) !important; }
+
+/* ---------- Header row alignment for hand-written tables ----------
+   Many pages write <th className="pb-3"> — bottom padding only, made for a
+   transparent header. Inside .table-scroll the header row is painted
+   (surface / tint / brand), so that pushes labels and checkboxes to the top.
+   Balance the padding and centre vertically. Cells that set their own top or
+   vertical padding (pt-*, py-*, p-*, TableHead's h-10) are left alone. */
+.table-scroll thead th { vertical-align: middle; }
+.table-scroll thead th[class*='pb-']:not([class*='pt-']):not([class*='py-']) {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+html[data-density='compact'] .table-scroll thead th[class*='pb-']:not([class*='pt-']):not([class*='py-']) {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+/* Keep first/last columns off the painted edges; body cells get the same
+   inset so columns stay aligned with their headers. */
+.table-scroll tr > :is(th, td):first-child:not([class*='px-']):not([class*='pl-']) { padding-left: 0.75rem; }
+.table-scroll tr > :is(th, td):last-child:not([class*='px-']):not([class*='pr-']) { padding-right: 0.75rem; }
+/* Checkboxes sit on the text baseline by default; centre them in the cell. */
+.table-scroll :is(th, td) > button[role='checkbox'] { vertical-align: middle; }
+/* A lone checkbox: make it a block so the cell centres the box itself, not a
+   text line (Poppins' x-height leaves an inline box ~2px high). */
+.table-scroll :is(th, td) > button[role='checkbox']:only-child { display: block; }
+.table-scroll :is(th, td).text-center > button[role='checkbox']:only-child { margin-inline: auto; }
+.table-scroll :is(th, td).text-right > button[role='checkbox']:only-child { margin-left: auto; }

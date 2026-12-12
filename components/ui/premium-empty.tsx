@@ -70,29 +70,29 @@ export default function PremiumEmpty({
   return (
     <div
       className={cn(
-        'relative flex flex-col items-center overflow-hidden text-center ring-1 ring-inset',
+        'gr-empty relative flex flex-col items-center overflow-hidden text-center ring-1 ring-inset',
         compact ? 'rounded-xl px-4 py-8' : 'rounded-2xl px-6 py-14',
         t.ring,
         className
       )}
     >
-      <div className={cn('absolute inset-0', t.wash)} />
-      <Sparkles className={cn('absolute left-[16%] top-8 h-3.5 w-3.5', t.sparkA)} />
-      <Sparkles className={cn('absolute right-[14%] top-16 h-4 w-4', t.sparkB)} />
+      <div className={cn('gr-empty-wash absolute inset-0', t.wash)} />
+      <Sparkles className={cn('gr-empty-spark absolute left-[16%] top-8 h-3.5 w-3.5', t.sparkA)} />
+      <Sparkles className={cn('gr-empty-spark absolute right-[14%] top-16 h-4 w-4', t.sparkB)} />
       <span
         className={cn(
-          'relative flex items-center justify-center rounded-2xl bg-white ring-1 ring-inset',
+          'gr-empty-icon relative flex items-center justify-center rounded-2xl bg-white ring-1 ring-inset',
           compact ? 'h-10 w-10' : 'h-12 w-12',
           t.chip
         )}
       >
         <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} />
       </span>
-      <p className="relative mt-4 text-sm font-semibold tracking-tight text-gray-900">{title}</p>
+      <p className="gr-empty-title relative mt-4 text-sm font-semibold tracking-tight text-gray-900">{title}</p>
       {hint && (
         <p className="relative mt-1 max-w-[340px] text-xs leading-relaxed text-gray-500">{hint}</p>
       )}
-      {action && <div className="relative mt-4">{action}</div>}
+      {action && <div className="gr-empty-action relative mt-4">{action}</div>}
     </div>
   )
 }

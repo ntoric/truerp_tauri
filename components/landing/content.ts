@@ -178,6 +178,20 @@ export const SUPPORT = {
   email: '', // e.g. 'support@truerp.co.in'
 }
 
+/*
+ * The legal entity behind TruERP, shown on /contact and in the policy pages.
+ * Payment gateways (Cashfree) check these against the merchant account.
+ * TODO: fill in the registered address — empty values are hidden.
+ */
+export const BUSINESS = {
+  legalName: 'Gooseroot',
+  product: 'TruERP',
+  website: 'https://truerp.co.in',
+  address: '', // e.g. 'No. 12, MG Road, Bengaluru, Karnataka 560001, India'
+  hours: 'Monday to Saturday, 10:00 AM – 7:00 PM IST',
+  lastUpdated: '13 December 2026',
+}
+
 export const SUPPORT_CHANNELS = [
   SUPPORT.phone && { icon: Phone, label: 'Call us', value: SUPPORT.phone, href: `tel:${SUPPORT.phone.replace(/[^\d+]/g, '')}` },
   SUPPORT.whatsapp && {

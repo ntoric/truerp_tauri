@@ -11,6 +11,8 @@ import { Kbd } from '@/components/keyboard-shortcuts/Kbd'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { useAppearance } from '@/hooks/useAppearance'
+import type { BottombarDesign } from '@/lib/appearancePrefs'
 import { cn } from '@/lib/utils'
 import {
   bottomNavPrimary,
@@ -42,11 +44,35 @@ function flattenNavLinks(
 const ACCOUNT_HREFS = new Set(['/settings', '/support'])
 
 const BAR_BTN =
-  'flex w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ease-out md:w-auto md:px-3'
+  'flex w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl transition-all duration-200 ease-out md:w-auto md:px-3'
+
+/** Dock card per Appearance → Bottom bar design; `strip` is the outer inset. */
+const BOTTOMBAR_SKINS: Record<BottombarDesign, { strip: string; card: string }> = {
+  glass: {
+    strip: 'px-2 pb-2',
+    card: 'rounded-2xl border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.72)_0%,rgba(255,255,255,0.55)_100%)] shadow-[0_10px_30px_-12px_rgba(16,24,40,0.22),inset_0_1px_0_0_rgba(255,255,255,0.9)] ring-1 ring-black/[0.05] backdrop-blur-xl backdrop-saturate-[1.8] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(37,44,66,0.88)_0%,rgba(25,31,48,0.82)_100%)] dark:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.08)] dark:ring-white/[0.06]',
+  },
+  surface: {
+    strip: 'px-2 pb-2',
+    card: 'rounded-2xl border border-border bg-card shadow-gr-md dark:ring-1 dark:ring-white/[0.06]',
+  },
+  docked: {
+    strip: 'px-0 pb-0',
+    card: 'rounded-none border-t border-border bg-card',
+  },
+  gradient: {
+    strip: 'px-2 pb-2',
+    card: 'topbar-on-dark rounded-2xl bg-brand-gradient text-white shadow-gr-md',
+  },
+  ink: {
+    strip: 'px-2 pb-2',
+    card: 'topbar-on-dark rounded-2xl bg-[hsl(var(--theme-950))] text-white shadow-gr-md dark:bg-[#0d0b0c] dark:ring-1 dark:ring-white/[0.06]',
+  },
+}
 
 const barBtnState = (active: boolean) =>
   active
-    ? 'bg-[linear-gradient(135deg,hsl(var(--theme-500))_0%,hsl(var(--theme-700))_100%)] text-white shadow-[0_6px_16px_-6px_hsl(var(--theme-600)/0.7),inset_0_1px_0_0_rgba(255,255,255,0.22)]'
+    ? 'gr-bar-active bg-[linear-gradient(135deg,hsl(var(--theme-500))_0%,hsl(var(--theme-700))_100%)] text-white shadow-[0_6px_16px_-6px_hsl(var(--theme-600)/0.7),inset_0_1px_0_0_rgba(255,255,255,0.22)]'
     : 'text-slate-500 hover:bg-slate-900/[0.06] hover:text-slate-900'
 
 const PAGE_ACTION_BTN = cn(BAR_BTN, 'text-slate-600 hover:bg-slate-900/[0.06] hover:text-blue-700')
@@ -83,6 +109,11 @@ export default function BottomMenubar() {
   const [mounted, setMounted] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [piSelectedCount, setPiSelectedCount] = useState(0)
+  const { prefs } = useAppearance()
+  const skin = BOTTOMBAR_SKINS[prefs.bottombarDesign] ?? BOTTOMBAR_SKINS.glass
+  // Desktop-only text beside each icon (Appearance → Bottom bar → Show labels).
+  const label = (text: string) =>
+    prefs.bottombarLabels ? <span className="hidden text-[13px] font-medium md:inline">{text}</span> : null
   const isPurchaseInvoiceCreate = pathname === '/purchase-invoices/create'
 
   useEffect(() => {
@@ -238,6 +269,7 @@ export default function BottomMenubar() {
           aria-label="Back"
         >
           <ArrowLeft className="h-5 w-5 md:h-4 md:w-4" />
+          {label('Back')}
         </button>
       </MenubarItemTooltip>
       <MenubarItemTooltip label="Refresh">
@@ -250,6 +282,7 @@ export default function BottomMenubar() {
           disabled={refreshing}
         >
           <RefreshCw className={cn('h-5 w-5 md:h-4 md:w-4', refreshing && 'animate-spin')} />
+          {label('Refresh')}
         </button>
       </MenubarItemTooltip>
     </div>
@@ -265,9 +298,11 @@ export default function BottomMenubar() {
             className={cn(BAR_BTN, barBtnState(settingsActive))}
           >
             <Settings className="h-5 w-5 md:h-4 md:w-4" />
+            {label('Settings')}
           </Link>
         </MenubarItemTooltip>
       )}
+      {prefs.bottombarSupport && (
       <MenubarItemTooltip label="Support">
         <Link
           href="/support"
@@ -275,8 +310,11 @@ export default function BottomMenubar() {
           className={cn(BAR_BTN, barBtnState(supportActive))}
         >
           <Headset size={16} weight={supportActive ? 'fill' : 'duotone'} className="h-5 w-5 md:h-4 md:w-4" />
+          {label('Support')}
         </Link>
       </MenubarItemTooltip>
+      )}
+      {prefs.bottombarShortcuts && (
       <MenubarItemTooltip label="Shortcuts" kbd={<Kbd keys={['Alt']} size="sm" tone="inverse" />}>
         <button
           type="button"
@@ -286,8 +324,10 @@ export default function BottomMenubar() {
           title="Keyboard shortcuts (Alt)"
         >
           <HelpCircle className="h-5 w-5 md:h-4 md:w-4" />
+          {label('Shortcuts')}
         </button>
       </MenubarItemTooltip>
+      )}
     </>
   )
 
@@ -389,8 +429,8 @@ export default function BottomMenubar() {
 
       <nav className="app-bottom-menubar pointer-events-none" aria-label="Primary">
         {/* Strip height = --app-bottom-nav-h; the dock card floats inside with a 0.5rem side/bottom inset. */}
-        <div className="h-14 px-2 pb-2 md:h-[3.25rem]">
-          <div className="pointer-events-auto flex h-full items-stretch justify-between gap-0.5 rounded-2xl border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.72)_0%,rgba(255,255,255,0.55)_100%)] px-1.5 py-1 shadow-[0_10px_30px_-12px_rgba(16,24,40,0.22),inset_0_1px_0_0_rgba(255,255,255,0.9)] ring-1 ring-black/[0.05] backdrop-blur-xl backdrop-saturate-[1.8] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(37,44,66,0.88)_0%,rgba(25,31,48,0.82)_100%)] dark:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.08)] dark:ring-white/[0.06]">
+        <div className={cn('h-[var(--app-bottom-bar-size)]', skin.strip)}>
+          <div className={cn('pointer-events-auto flex h-full items-stretch justify-between gap-0.5 px-1.5 py-1', skin.card)}>
             {/* Mobile: Back/Refresh left — primary destinations + More right */}
             <div className="flex w-full items-stretch justify-between gap-0.5 md:hidden">
               {navChromeActions}
@@ -427,7 +467,7 @@ export default function BottomMenubar() {
 
             {/* Desktop: Back/Refresh left — Settings / Shortcuts right */}
             <div className="hidden w-full items-stretch justify-between gap-0.5 md:flex">
-              {navChromeActions}
+              {prefs.bottombarNavButtons ? navChromeActions : <span />}
               {pageActionButtons}
               <div className="flex items-stretch justify-end gap-0.5">{accountActions}</div>
             </div>

@@ -2,7 +2,7 @@
 
 import { ReactNode, Suspense, useEffect, createContext, useContext } from 'react'
 import { usePathname } from 'next/navigation'
-import Sidebar from './Sidebar'
+import Sidebar, { sidebarContentOffset } from './Sidebar'
 import Header from './Header'
 import BottomMenubar, { shouldReserveBottomMenubarSpace } from './BottomMenubar'
 import NavigationProgress from './NavigationProgress'
@@ -96,14 +96,7 @@ export default function DashboardLayout({
   // sidebar is hidden and BottomMenubar reserves space instead.
   const isPosPage = pathname === '/pos' || pathname.startsWith('/pos/')
   const sidebarOpen = isPosPage || prefs.sidebarStyle === 'expanded'
-  const onRight = prefs.sidebarPosition === 'right'
-  const contentOffset = onRight
-    ? sidebarOpen
-      ? 'md:mr-64'
-      : 'md:mr-[4.5rem]'
-    : sidebarOpen
-      ? 'md:ml-64'
-      : 'md:ml-[4.5rem]'
+  const contentOffset = sidebarContentOffset(prefs.sidebarDesign, sidebarOpen, prefs.sidebarPosition === 'right')
   const showShell =
     !nested && !!user && !loading && !hideNavigation && !isShellLessPath(pathname)
   const reserveBottomNav = showShell && shouldReserveBottomMenubarSpace(pathname)
@@ -175,7 +168,7 @@ export default function DashboardLayout({
               // Explicit clearance matching .app-bottom-menubar heights — don't
               // rely only on --app-bottom-nav-offset (can be 0 before the class lands).
               reserveBottomNav &&
-                'pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(3.25rem+env(safe-area-inset-bottom,0px))]'
+                'pb-[calc(var(--app-bottom-bar-size)+env(safe-area-inset-bottom,0px))]'
             )}
           >
             <Header />

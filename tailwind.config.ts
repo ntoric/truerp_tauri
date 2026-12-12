@@ -26,6 +26,14 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-poppins)', 'Poppins', 'Inter', '"Segoe UI"', 'Arial', 'sans-serif'],
       },
+      // Appearance → Text, buttons & icons. Defaults in globals.css equal
+      // Tailwind's own sizes; unitless line-heights keep the same rhythm.
+      fontSize: {
+        xs: ['var(--fs-caption)', { lineHeight: '1.3333' }],
+        sm: ['var(--fs-body)', { lineHeight: '1.4286' }],
+        lg: ['var(--fs-subheading)', { lineHeight: '1.5556' }],
+        '2xl': ['var(--fs-heading)', { lineHeight: '1.3333' }],
+      },
       colors: {
         /*
           Gooseroot warm neutrals. slate/gray are used across hundreds of

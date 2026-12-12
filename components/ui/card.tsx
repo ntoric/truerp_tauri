@@ -9,7 +9,7 @@ const Card = React.forwardRef<
     ref={ref}
     className={cn(
       // Gooseroot .gr-card: white surface, no border, soft wine-tinted shadow.
-      "rounded-2xl border border-transparent bg-card text-card-foreground shadow-gr-sm dark:border-white/[0.06]",
+      "gr-card rounded-2xl border border-transparent bg-card text-card-foreground shadow-gr-sm dark:border-white/[0.06]",
       className
     )}
     {...props}

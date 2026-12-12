@@ -29,7 +29,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:text-[hsl(var(--theme-700))] hover:underline",
       },
       size: {
-        default: "h-9 px-4 text-sm",
+        default: "h-[var(--btn-h)] px-[var(--btn-px)] text-[length:var(--btn-fs)]",
         sm: "h-8 rounded-md px-3 text-[13px]",
         lg: "h-11 rounded-xl px-6 text-[15px]",
         icon: "h-8 w-8",

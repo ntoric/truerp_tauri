@@ -32,7 +32,7 @@ ToastViewport.displayName = ToastPrimitives.Viewport.displayName
 
 const toastVariants = cva(
   [
-    "group pointer-events-auto relative flex w-full items-start gap-2.5 overflow-hidden rounded-xl",
+    "gr-toast group pointer-events-auto relative flex w-full items-start gap-2.5 overflow-hidden rounded-xl",
     "border border-border bg-card/95 p-3.5 pr-9 text-foreground",
     "shadow-[0_1px_1px_rgba(0,0,0,0.06),0_4px_8px_rgba(0,0,0,0.08),0_12px_28px_rgba(0,0,0,0.14),0_24px_48px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.75)]",
     "ring-1 ring-black/5",
@@ -93,7 +93,7 @@ function ToastIcon({ variant = "default" }: { variant?: ToastVariant | null }) {
       )}
     >
       <Icon
-        className={cn("h-4 w-4", toastIconClassMap[key] ?? toastIconClassMap.default)}
+        className={cn("gr-toast-icon h-4 w-4", toastIconClassMap[key] ?? toastIconClassMap.default)}
         aria-hidden
       />
     </div>
@@ -137,7 +137,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-1.5 top-1.5 rounded-md p-1 text-foreground/40 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 outline-none focus:outline-none focus-visible:ring-0 group-hover:opacity-100",
+      "gr-toast-close absolute right-1.5 top-1.5 rounded-md p-1 text-foreground/40 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 outline-none focus:outline-none focus-visible:ring-0 group-hover:opacity-100",
       className
     )}
     toast-close=""
@@ -154,7 +154,7 @@ const ToastTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Title
     ref={ref}
-    className={cn("text-sm font-medium leading-none tracking-tight", className)}
+    className={cn("gr-toast-title text-sm font-medium leading-none tracking-tight", className)}
     {...props}
   />
 ))
@@ -166,7 +166,7 @@ const ToastDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Description
     ref={ref}
-    className={cn("text-xs text-muted-foreground", className)}
+    className={cn("gr-toast-desc text-xs text-muted-foreground", className)}
     {...props}
   />
 ))

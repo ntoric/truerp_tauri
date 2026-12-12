@@ -104,9 +104,17 @@ export function SiteFooter({ home = '' }: { home?: string }) {
           <FooterCol
             title="Account"
             links={[
-              [anchor('#contact'), 'Contact support'],
+              ['/contact', 'Contact us'],
               ['/login', 'Sign in'],
               ['/forgot-password', 'Reset password'],
+            ]}
+          />
+          <FooterCol
+            title="Legal"
+            links={[
+              ['/terms', 'Terms & Conditions'],
+              ['/refund-policy', 'Refunds & Cancellations'],
+              ['/privacy-policy', 'Privacy Policy'],
             ]}
           />
         </div>

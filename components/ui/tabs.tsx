@@ -46,7 +46,7 @@ const TabsList = React.forwardRef<React.ElementRef<typeof TabsPrimitive.List>, T
       <TabsPrimitive.List
         ref={ref}
         data-variant={variant}
-        className={cn(listVariants[variant], className)}
+        className={cn("gr-tabs", listVariants[variant], className)}
         {...props}
       />
     </TabsVariantContext.Provider>
@@ -62,7 +62,7 @@ const TabsTrigger = React.forwardRef<
   return (
     <TabsPrimitive.Trigger
       ref={ref}
-      className={cn(triggerBase, triggerVariants[variant], "motion-reduce:animate-none", className)}
+      className={cn("gr-tab", triggerBase, triggerVariants[variant], "motion-reduce:animate-none", className)}
       {...props}
     />
   )

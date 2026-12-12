@@ -7,6 +7,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import { useStore } from '@/hooks/useStore'
 import { useThemeMode } from '@/hooks/useThemeMode'
+import { useAppearance } from '@/hooks/useAppearance'
+import type { TopbarDesign } from '@/lib/appearancePrefs'
+import { cn } from '@/lib/utils'
+import QuickSearch from './QuickSearch'
 import { LogOut, MessageCircle, Moon, Palette, Settings, ShoppingCart, Store, Sun, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import NotificationBell from './NotificationBell'
@@ -26,11 +30,42 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
+/** Outer strip (owns --app-header-h) and inner bar per Appearance → Topbar design. */
+const TOPBAR_SKINS: Record<TopbarDesign, { outer: string; inner: string }> = {
+  floating: {
+    outer: 'bg-background/85 px-2 pt-2 backdrop-blur-md',
+    inner: 'rounded-2xl bg-card shadow-gr-sm dark:ring-1 dark:ring-white/[0.06]',
+  },
+  minimal: {
+    outer: 'bg-background/85 px-2 backdrop-blur-md',
+    inner: 'rounded-none border-b border-border bg-transparent',
+  },
+  docked: {
+    outer: 'border-b border-border bg-card',
+    inner: 'rounded-none bg-transparent sm:px-5',
+  },
+  glass: {
+    outer: 'px-2 pt-2',
+    inner:
+      'rounded-2xl bg-card/55 shadow-gr-sm ring-1 ring-white/50 backdrop-blur-xl backdrop-saturate-150 dark:ring-white/10',
+  },
+  gradient: {
+    outer: 'bg-background/85 px-2 pt-2 backdrop-blur-md',
+    inner: 'topbar-on-dark rounded-2xl bg-brand-gradient text-white shadow-gr-md',
+  },
+  ink: {
+    outer: 'bg-background/85 px-2 pt-2 backdrop-blur-md',
+    inner: 'topbar-on-dark rounded-2xl bg-[hsl(var(--theme-950))] text-white shadow-gr-md dark:bg-[#0d0b0c] dark:ring-1 dark:ring-white/[0.06]',
+  },
+}
+
 export default function Header() {
   const { user, logout } = useAuth()
   const { isPageEnabled } = usePageFeatures()
   const { stores, activeStore, canSwitchStores, setActiveStore, loading } = useStore()
   const { resolvedMode, setMode } = useThemeMode()
+  const { prefs } = useAppearance()
+  const skin = TOPBAR_SKINS[prefs.topbarDesign] ?? TOPBAR_SKINS.floating
 
   const switchableStores = stores.filter((s) => s.is_active)
   const initials =
@@ -42,9 +77,15 @@ export default function Header() {
       .join('') || null
 
   return (
-    // Outer strip keeps --app-header-h for sticky offsets; the inner card floats 0.5rem below the top.
-    <header className="sticky top-0 z-30 h-[var(--app-header-h)] bg-background/85 px-2 pt-2 backdrop-blur-md">
-      <div className="flex h-full items-center justify-between rounded-2xl bg-card px-2.5 shadow-gr-sm dark:ring-1 dark:ring-white/[0.06] sm:px-3">
+    // Outer strip keeps --app-header-h for sticky offsets; the inner bar's look follows the topbar design.
+    <header
+      className={cn(
+        'z-30 h-[var(--app-header-h)]',
+        prefs.topbarSticky ? 'sticky top-0' : 'relative',
+        skin.outer
+      )}
+    >
+      <div className={cn('flex h-full items-center justify-between px-2.5 sm:px-3', skin.inner)}>
       <div className="flex min-w-0 items-center gap-2">
         <Link href="/dashboard" className="shrink-0 md:hidden" aria-label="TruERP dashboard"><BrandLogo showWordmark={false} iconClassName="h-7 w-7" /></Link>
         {canSwitchStores && switchableStores.length > 0 ? (
@@ -79,10 +120,11 @@ export default function Header() {
         ) : null}
       </div>
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {prefs.topbarSearch && <QuickSearch />}
         <Button
           asChild
           size="sm"
-          className="h-8 gap-1.5 rounded-full px-4 font-medium"
+          className="gr-topbar-cta h-8 gap-1.5 rounded-full px-4 font-medium"
         >
           <Link href="/pos" title="Open POS">
             <ShoppingCart className="h-3.5 w-3.5" />
@@ -90,15 +132,35 @@ export default function Header() {
           </Link>
         </Button>
         <NotificationBell />
-        <button
-          type="button"
-          onClick={() => setMode(resolvedMode === 'dark' ? 'light' : 'dark')}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-          aria-label={resolvedMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={resolvedMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {resolvedMode === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        {prefs.topbarThemeToggle && (
+          <div
+            role="radiogroup"
+            aria-label="Colour mode"
+            className="flex h-8 items-center gap-0.5 rounded-full border border-border bg-surface-2 p-0.5"
+          >
+            {(['light', 'dark'] as const).map((m) => {
+              const ModeIcon = m === 'dark' ? Moon : Sun
+              const selected = resolvedMode === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setMode(m)}
+                  aria-label={m === 'dark' ? 'Dark mode' : 'Light mode'}
+                  title={m === 'dark' ? 'Dark mode' : 'Light mode'}
+                  className={cn(
+                    'flex h-6 w-7 items-center justify-center rounded-full transition-colors',
+                    selected ? 'bg-card text-primary shadow-gr-xs' : 'text-muted-foreground hover:text-heading'
+                  )}
+                >
+                  <ModeIcon className="h-3.5 w-3.5" />
+                </button>
+              )
+            })}
+          </div>
+        )}
         <span aria-hidden="true" className="mx-0.5 hidden h-6 w-px bg-slate-200 sm:block" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
