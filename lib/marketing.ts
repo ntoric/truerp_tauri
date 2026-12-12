@@ -38,10 +38,11 @@ export const CAMPAIGN_TYPES: { value: CampaignType; label: string }[] = [
 
 export const campaignTypeLabel = (t: string) => CAMPAIGN_TYPES.find((x) => x.value === t)?.label ?? t
 
-export type AudienceType = 'all_customers' | 'all_vendors' | 'all_parties' | 'category' | 'loyalty_members' | 'specific'
+export type AudienceType = 'all_customers' | 'all_vendors' | 'all_parties' | 'category' | 'loyalty_members' | 'specific' | 'groups'
 
 export const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
   { value: 'all_customers', label: 'All customers' },
+  { value: 'groups', label: 'Audience groups (batches)' },
   { value: 'loyalty_members', label: 'Loyalty members (with points / cashback)' },
   { value: 'category', label: 'Party category' },
   { value: 'specific', label: 'Selected parties' },
@@ -52,7 +53,7 @@ export const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'partial' | 'failed' | 'completed'
 
 /** '' = one-time. yearly_occasion follows the occasion's date, which moves every year for lunar festivals. */
-export type Recurrence = '' | 'yearly_occasion' | 'yearly' | 'monthly' | 'weekly'
+export type Recurrence = '' | 'yearly_occasion' | 'yearly' | 'monthly' | 'weekly' | 'daily'
 
 export interface MarketingCampaign {
   id: string
@@ -75,6 +76,10 @@ export interface MarketingCampaign {
   audience_type: AudienceType
   audience_category: string
   audience_party_ids: string // JSON array
+  audience_group_ids: string // JSON array
+  rotate_groups: boolean
+  rotation_index: number
+  skip_always_include: boolean
   occasion_key: string
   occasion_name: string
   occasion_date: string
@@ -115,6 +120,11 @@ export interface CampaignForm {
   audience_type: AudienceType
   audience_category: string
   audience_party_ids: string[]
+  audience_group_ids: string[]
+  /** Repeating campaigns only: each run goes to the next group instead of all of them. */
+  rotate_groups: boolean
+  /** Leave the store's "always include" parties out of this campaign. */
+  skip_always_include: boolean
   occasion_key: string
   /** Display only (the server sets the name from the key). */
   occasion_name: string
@@ -143,6 +153,9 @@ export const emptyCampaignForm = (): CampaignForm => ({
   audience_type: 'all_customers',
   audience_category: '',
   audience_party_ids: [],
+  audience_group_ids: [],
+  rotate_groups: false,
+  skip_always_include: false,
   occasion_key: '',
   occasion_name: '',
   occasion_date: '',
@@ -184,6 +197,9 @@ export function campaignToForm(c: MarketingCampaign): CampaignForm {
     audience_type: c.audience_type || 'all_customers',
     audience_category: c.audience_category || '',
     audience_party_ids: parseJSONArray<string>(c.audience_party_ids),
+    audience_group_ids: parseJSONArray<string>(c.audience_group_ids),
+    rotate_groups: !!c.rotate_groups,
+    skip_always_include: !!c.skip_always_include,
     occasion_key: c.occasion_key || '',
     occasion_name: c.occasion_name || '',
     occasion_date: c.occasion_date || '',
@@ -203,6 +219,8 @@ export function recurrenceLabel(r: Recurrence | undefined, occasionName?: string
       return 'Every month'
     case 'weekly':
       return 'Every week'
+    case 'daily':
+      return 'Every day'
     default:
       return ''
   }
@@ -306,6 +324,43 @@ export interface AudiencePreview {
   /** Numbers in the audience that replied STOP (not sent on that channel). */
   unsubscribed?: Partial<Record<MarketingChannel, number>>
   sample: { id: string; name: string }[]
+  /** Parties added by the store's "always include" list (not in the audience itself). */
+  always_included?: number
+}
+
+/**
+ * Audience group (Marketing → Audience). kind "batch" groups never overlap: a
+ * party is in at most one. kind "always" is the store's always-include list:
+ * its parties get every campaign and are never in a batch.
+ */
+export interface AudienceGroup {
+  id: string
+  name: string
+  description: string
+  kind: 'batch' | 'always'
+  sort_order: number
+  member_count: number
+}
+
+export interface AudienceGroupsResponse {
+  groups: AudienceGroup[]
+  always: AudienceGroup
+  /** party_id → group_id */
+  assignments: Record<string, string>
+  /** Active customers in no group (e.g. added after the last split). */
+  unassigned_customers: number
+}
+
+export interface SplitAudienceInput {
+  /** Number of batches (parties spread evenly). Ignored when batch_size is set. */
+  count?: number
+  /** Parties per batch; creates as many batches as needed (the last gets the rest). */
+  batch_size?: number
+  name_prefix?: string
+  party_type?: 'customer' | 'all'
+  category?: string
+  /** Also move parties already in another batch (a fresh split). */
+  include_assigned?: boolean
 }
 
 /** A WhatsApp number that unsubscribed from marketing (replied STOP). */
@@ -395,6 +450,31 @@ export const marketingApi = {
     return call<DeliveriesResponse>(`/campaigns/${id}/deliveries?${p.toString()}`)
   },
   preview: (form: CampaignForm) => call<AudiencePreview>('/audience/preview', json('POST', form)),
+  audienceGroups: () => call<AudienceGroupsResponse>('/audience-groups'),
+  /** fill: put up to `count` parties that are in no group yet into the new batch. */
+  createGroup: (
+    name: string,
+    description = '',
+    fill?: { count: number; party_type?: 'customer' | 'all'; category?: string },
+  ) =>
+    call<{ group: AudienceGroup; requested: number; added: number }>(
+      '/audience-groups',
+      json('POST', { name, description, fill_count: fill?.count ?? 0, party_type: fill?.party_type, category: fill?.category }),
+    ),
+  updateGroup: (id: string, name: string, description = '') =>
+    call<AudienceGroup>(`/audience-groups/${id}`, json('PUT', { name, description })),
+  deleteGroup: (id: string) => call<{ message: string }>(`/audience-groups/${id}`, { method: 'DELETE' }),
+  addGroupMembers: (id: string, partyIds: string[]) =>
+    call<{ added: number; moved: number; skipped_always_include: number; member_count: number }>(
+      `/audience-groups/${id}/members`,
+      json('POST', { party_ids: partyIds }),
+    ),
+  removeGroupMembers: (id: string, partyIds: string[]) =>
+    call<{ removed: number; member_count: number }>(`/audience-groups/${id}/members/remove`, json('POST', { party_ids: partyIds })),
+  splitAudience: (input: SplitAudienceInput) =>
+    call<{ groups: AudienceGroup[]; assigned: number }>('/audience-groups/split', json('POST', input)),
+  distributeAudience: (input: { group_ids?: string[]; party_type?: 'customer' | 'all'; category?: string } = {}) =>
+    call<{ assigned: number }>('/audience-groups/distribute', json('POST', input)),
   whatsappInbound: () => call<WhatsAppInbound>('/whatsapp-inbound'),
   optOuts: (search = '') =>
     call<{ opt_outs: MarketingOptOut[]; total: number }>(`/opt-outs${search ? `?search=${encodeURIComponent(search)}` : ''}`),

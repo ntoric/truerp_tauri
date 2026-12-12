@@ -33,6 +33,7 @@ import {
   Search,
   Send,
   Trash2,
+  Users,
   XCircle,
 } from 'lucide-react'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -44,6 +45,7 @@ import ChannelStatusPanel, { CHANNEL_ICONS } from '@/components/marketing/Channe
 import CampaignDetailsDialog from '@/components/marketing/CampaignDetailsDialog'
 import WhatsAppOptOutPanel from '@/components/marketing/WhatsAppOptOutPanel'
 import CampaignCalendar from '@/components/marketing/CampaignCalendar'
+import AudienceGroupsPanel from '@/components/marketing/AudienceGroupsPanel'
 import {
   campaignChannels,
   campaignTypeLabel,
@@ -55,7 +57,7 @@ import {
   type MarketingStats,
 } from '@/lib/marketing'
 
-const TABS = ['campaigns', 'calendar', 'templates', 'channels'] as const
+const TABS = ['campaigns', 'audience', 'calendar', 'templates', 'channels'] as const
 type Tab = (typeof TABS)[number]
 
 function MarketingHub() {
@@ -208,6 +210,9 @@ function MarketingHub() {
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="campaigns" className="gap-1.5">
             <Megaphone className="h-4 w-4" /> Campaigns
+          </TabsTrigger>
+          <TabsTrigger value="audience" className="gap-1.5">
+            <Users className="h-4 w-4 text-indigo-600" /> Audience
           </TabsTrigger>
           {calendarEnabled && (
             <TabsTrigger value="calendar" className="gap-1.5">
@@ -391,6 +396,10 @@ function MarketingHub() {
               </div>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="audience" className="mt-0">
+          {tab === 'audience' && <AudienceGroupsPanel />}
         </TabsContent>
 
         {calendarEnabled && (

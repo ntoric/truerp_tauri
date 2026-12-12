@@ -165,6 +165,9 @@ const ITEM_NUMBER_FIELDS: (keyof InvoiceItem)[] = [
 ]
 
 const PRODUCT_MODAL_PAGE_SIZE = 25
+// Unpaged GET /products returns the whole catalog with stock; give it more
+// room than apiFetch's default 8s so large stores on slow links still load.
+const PRODUCT_CATALOG_TIMEOUT_MS = 60_000
 
 export type SaleFormMode = 'invoice' | 'estimate'
 
@@ -228,7 +231,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   const batchRequestsRef = useRef<Record<string, Promise<ProductBatchStock[]>>>({})
   // Batch chosen per product in the Select Product modal, applied when the product is added.
   const [modalBatches, setModalBatches] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(false)
+  // Edit mode shows the skeleton until the document itself has loaded.
+  const [loading, setLoading] = useState(Boolean(editId))
+  const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
   const [showProductModal, setShowProductModal] = useState(false)
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set())
@@ -323,7 +328,12 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   )
 
   useEffect(() => {
-    fetchData()
+    // Aborting on unmount stops the (large) catalog download when the user
+    // leaves mid-load, and drops the duplicate fetch of a StrictMode remount.
+    const controller = new AbortController()
+    void fetchData(controller.signal)
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Drop per-split account selections that no longer resolve to a known
@@ -360,11 +370,17 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
 
   useEffect(() => { if (showDraftsModal) fetchDrafts() }, [showDraftsModal])
 
+  // The document being edited loads on its own, in parallel with the form's
+  // lookups: its lines carry their product, so it never waits on the catalog
+  // (which may be slow, empty, or fail). Runs once per document, so catalog
+  // changes (e.g. creating a product) don't reload it over the user's edits.
   useEffect(() => {
-    if (editId && products.length > 0) {
-      fetchInvoiceData()
-    }
-  }, [editId, products.length])
+    if (!editId) return
+    const controller = new AbortController()
+    void fetchInvoiceData(controller.signal)
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId])
 
   // Estimate mode: switching "Mark as Sale" swaps the numbering series.
   const fetchNextNumber = async () => {
@@ -386,56 +402,59 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markAsSale])
 
-  const fetchData = async () => {
-    try {
-      const [partiesRes, productsRes, numRes, loyaltyRes, templatesRes, fieldsRes, invoiceSettingsRes] = await Promise.all([
-        apiFetch('/parties'),
-        apiFetch('/products'),
-        editId ? Promise.resolve(null) : apiFetch(isEstimateOnly ? '/quotations/next-number' : '/invoices/next-number'),
-        apiFetch('/loyalty/settings'),
-        apiFetch('/invoice-templates'),
-        apiFetch('/settings/invoice-custom-fields'),
-        apiFetch('/settings/invoice'),
-      ])
-      if (partiesRes.ok) {
-        const partyData = await partiesRes.json()
-        setParties(partyData.filter((p: Party) => p.party_type === 'customer'))
+  // Loads the form's lookups. Each request is applied as soon as it lands and
+  // fails on its own, so a slow or failing one (typically the full product
+  // catalog) never holds back or wipes out the others.
+  const fetchData = async (signal?: AbortSignal) => {
+    const load = async <T,>(path: string, apply: (data: T) => void, timeoutMs?: number) => {
+      try {
+        const res = await apiFetch(path, { signal, ...(timeoutMs ? { timeoutMs } : {}) })
+        if (!res.ok || signal?.aborted) return
+        const data = (await res.json()) as T
+        if (!signal?.aborted) apply(data)
+      } catch (err) {
+        if (!signal?.aborted) console.error(`Failed to load ${path}`, err)
       }
-      if (productsRes.ok) {
-        const productData = await productsRes.json()
-        setProducts(productData)
-        const cats = Array.from(new Set(productData.map((p: Product) => p.category).filter(Boolean))) as string[]
-        setCategories(cats)
-      }
-      if (!editId && numRes && numRes.ok) {
-        const numData = await numRes.json()
-        setInvoiceNumber(numData.invoice_number || numData.quotation_number || '')
-      }
-      if (loyaltyRes.ok) {
-        setLoyaltySettings(await loyaltyRes.json())
-      }
-      if (templatesRes.ok) {
-        const tpls = await templatesRes.json()
-        setSavedTemplates(tpls)
-        const def = tpls.find((t: { is_default: boolean }) => t.is_default)
-        if (def && !editId) setSelectedTemplateId(def.id)
-      }
-      if (fieldsRes.ok) {
-        setCustomFieldDefs(await fieldsRes.json())
-      }
-      if (invoiceSettingsRes.ok) {
-        const s = await invoiceSettingsRes.json()
-        setPdfTemplate(s.template || 'classic')
-        if (!terms && s.default_terms) setTerms(s.default_terms)
-      }
-      const bizSig = await fetchBusinessSignature()
-      setBusinessSignature(bizSig)
-      if (bizSig && !editId) setSignature(prev => prev || bizSig)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setLoading(false)
     }
+
+    await Promise.all([
+      load<Party[] | { parties?: Party[] }>('/parties', (data) => {
+        const list = Array.isArray(data) ? data : data.parties || []
+        setParties(list.filter((p) => p.party_type === 'customer'))
+      }),
+      // The whole catalog (search, scan, pricing): large stores need longer
+      // than the default 8s request timeout.
+      load<Product[] | { products?: Product[] }>('/products', (data) => {
+        const list = Array.isArray(data) ? data : data.products || []
+        setProducts(list)
+        setCategories(Array.from(new Set(list.map((p) => p.category).filter(Boolean))) as string[])
+      }, PRODUCT_CATALOG_TIMEOUT_MS),
+      editId
+        ? Promise.resolve()
+        : load<{ invoice_number?: string; quotation_number?: string }>(
+            isEstimateOnly ? '/quotations/next-number' : '/invoices/next-number',
+            (d) => setInvoiceNumber(d.invoice_number || d.quotation_number || ''),
+          ),
+      load<LoyaltySettings>('/loyalty/settings', setLoyaltySettings),
+      load<{ id: string; name: string; payload: string; is_default: boolean }[]>('/invoice-templates', (tpls) => {
+        setSavedTemplates(tpls)
+        const def = tpls.find((t) => t.is_default)
+        if (def && !editId) setSelectedTemplateId(def.id)
+      }),
+      load<InvoiceCustomFieldDefinition[]>('/settings/invoice-custom-fields', setCustomFieldDefs),
+      load<{ template?: string; default_terms?: string }>('/settings/invoice', (s) => {
+        // Defaults only: never override what an edited document carries,
+        // whichever of the two requests finishes first.
+        setPdfTemplate((prev) => prev || s.template || 'classic')
+        if (!editId && s.default_terms) setTerms((prev) => prev || s.default_terms || '')
+      }),
+      (async () => {
+        const bizSig = await fetchBusinessSignature()
+        if (signal?.aborted) return
+        setBusinessSignature(bizSig)
+        if (bizSig && !editId) setSignature(prev => prev || bizSig)
+      })(),
+    ])
   }
 
   const fetchModalProducts = async (page: number) => {
@@ -1504,66 +1523,80 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     }
   }
 
-  const fetchInvoiceData = async () => {
+  const fetchInvoiceData = async (signal?: AbortSignal) => {
+    setLoading(true)
+    setLoadError('')
     try {
-      setLoading(true)
-      const res = await apiFetch(isEstimate ? `/quotations/${editId}` : `/invoices/${editId}`)
-      if (res.ok) {
-        const invoice = await res.json()
-        setInvoiceNumber(invoice.invoice_number || invoice.quotation_number || '')
-        setPartyId(invoice.party_id || invoice.customer_id || '')
-        setDate(invoice.date?.split('T')[0] || new Date().toISOString().split('T')[0])
-        setPaymentTerms(invoice.payment_terms || 30)
-        setDueDate((invoice.due_date || invoice.valid_until)?.split('T')[0] || '')
-        setIsInterState(invoice.is_inter_state || false)
-        setNotes(invoice.notes || '')
-        setTerms(invoice.terms || '')
-        const storedDiscount = invoice.invoice_discount ?? invoice.quotation_discount ?? 0
-        setInvoiceDiscount(storedDiscount)
-        setStoredInvoiceDiscount(storedDiscount)
-        setAutoDiscountApplied(storedDiscount > 0)
-        setAutoDiscountValue(storedDiscount > 0 ? String(storedDiscount) : '')
-        setChargeItems(hydrateAdditionalCharges(invoice.additional_charge_items, invoice.additional_charges || 0))
-        const loadedPaid = invoice.amount_paid || 0
-        const loadedTotal = invoice.total_amount || 0
-        const loadedSplits = splitsFromInvoice(invoice)
-        setPaymentSplits(
-          loadedSplits.length
-            ? loadedSplits.map((s) => ({ mode: s.mode, amount: s.amount, bank_account_id: s.bank_account_id ?? null }))
-            : [{ mode: invoice.payment_mode || 'cash', amount: loadedPaid, bank_account_id: invoice.bank_account_id ?? null }]
-        )
-        setAmountPaidEdited(loadedPaid + 0.01 < loadedTotal || loadedSplits.length > 1)
-        setSignature(invoice.signature || '')
-        setPdfTemplate(invoice.pdf_template || pdfTemplate)
-        setCustomFieldValues(parseCustomFieldsFromInvoice(invoice.custom_fields))
-        setItems(
-          (invoice.items || []).map((item: any) => {
-            const prod = products.find((p: Product) => p.id === item.product_id)
-            return {
-              product_id: item.product_id || '',
-              description: item.description || '',
-              hsn_code: item.hsn_code || '',
-              quantity: item.quantity || 0,
-              unit_price: item.unit_price || 0,
-              discount: item.discount || 0,
-              tax_rate: item.tax_rate || 0,
-              unit: item.unit || 'PCS',
-              cgst: item.cgst || 0,
-              sgst: item.sgst || 0,
-              igst: item.igst || 0,
-              total: item.total || 0,
-              sale_price_with_tax: prod?.sale_price_with_tax ?? false,
-              batch_no: item.batch_no || '',
-              exp_date: item.exp_date ? String(item.exp_date).slice(0, 10) : '',
-              enable_batching: prod?.enable_batching ?? false,
-            }
-          })
-        )
+      const res = await apiFetch(isEstimate ? `/quotations/${editId}` : `/invoices/${editId}`, { signal })
+      if (signal?.aborted) return
+      if (!res.ok) {
+        const message = res.status === 404 ? `${docName} not found` : `Could not load ${docName.toLowerCase()}`
+        setLoadError(message)
+        notifyError(message)
+        return
       }
+      const invoice = await res.json()
+      if (signal?.aborted) return
+      setInvoiceNumber(invoice.invoice_number || invoice.quotation_number || '')
+      setPartyId(invoice.party_id || invoice.customer_id || '')
+      setDate(invoice.date?.split('T')[0] || new Date().toISOString().split('T')[0])
+      setPaymentTerms(invoice.payment_terms || 30)
+      setDueDate((invoice.due_date || invoice.valid_until)?.split('T')[0] || '')
+      setIsInterState(invoice.is_inter_state || false)
+      setNotes(invoice.notes || '')
+      setTerms(invoice.terms || '')
+      const storedDiscount = invoice.invoice_discount ?? invoice.quotation_discount ?? 0
+      setInvoiceDiscount(storedDiscount)
+      setStoredInvoiceDiscount(storedDiscount)
+      setAutoDiscountApplied(storedDiscount > 0)
+      setAutoDiscountValue(storedDiscount > 0 ? String(storedDiscount) : '')
+      setChargeItems(hydrateAdditionalCharges(invoice.additional_charge_items, invoice.additional_charges || 0))
+      const loadedPaid = invoice.amount_paid || 0
+      const loadedTotal = invoice.total_amount || 0
+      const loadedSplits = splitsFromInvoice(invoice)
+      setPaymentSplits(
+        loadedSplits.length
+          ? loadedSplits.map((s) => ({ mode: s.mode, amount: s.amount, bank_account_id: s.bank_account_id ?? null }))
+          : [{ mode: invoice.payment_mode || 'cash', amount: loadedPaid, bank_account_id: invoice.bank_account_id ?? null }]
+      )
+      setAmountPaidEdited(loadedPaid + 0.01 < loadedTotal || loadedSplits.length > 1)
+      setSignature(invoice.signature || '')
+      // Older documents store no layout: keep the business default then.
+      if (invoice.pdf_template) setPdfTemplate(invoice.pdf_template)
+      setCustomFieldValues(parseCustomFieldsFromInvoice(invoice.custom_fields))
+      setItems(
+        (invoice.items || []).map((item: any) => {
+          // Each line carries its product (preloaded by the API), so the
+          // catalog isn't needed to restore these flags.
+          const prod: Partial<Product> | undefined = item.product?.id ? item.product : productById.get(item.product_id)
+          return {
+            product_id: item.product_id || '',
+            description: item.description || '',
+            hsn_code: item.hsn_code || '',
+            quantity: item.quantity || 0,
+            unit_price: item.unit_price || 0,
+            discount: item.discount || 0,
+            tax_rate: item.tax_rate || 0,
+            unit: item.unit || 'PCS',
+            cgst: item.cgst || 0,
+            sgst: item.sgst || 0,
+            igst: item.igst || 0,
+            total: item.total || 0,
+            sale_price_with_tax: prod?.sale_price_with_tax ?? false,
+            batch_no: item.batch_no || '',
+            exp_date: item.exp_date ? String(item.exp_date).slice(0, 10) : '',
+            enable_batching: prod?.enable_batching ?? false,
+          }
+        })
+      )
     } catch (err) {
+      if (signal?.aborted) return
       console.error(err)
+      const message = `Could not load ${docName.toLowerCase()}. Check your connection and try again.`
+      setLoadError(message)
+      notifyError(message)
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
@@ -1930,11 +1963,27 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     )
   }
 
+  // Never fall through to an empty form that looks like a fresh document:
+  // saving it would overwrite the original.
+  if (editId && loadError) {
+    return (
+      <DashboardLayout>
+        <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-24 text-center">
+          <p className="text-sm text-gray-600">{loadError}</p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => router.push(listPath)}>Back to {docName === 'Invoice' ? 'invoices' : 'estimates'}</Button>
+            <Button onClick={() => void fetchInvoiceData()}>Retry</Button>
+          </div>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
   return (
     <DashboardLayout>
       <div className="w-full min-w-0 space-y-4 pb-2">
         <PageHeader
-          title={isEstimate ? (editId ? 'Edit Estimate' : 'Create Estimate') : 'Create Sales Invoice'}
+          title={isEstimate ? (editId ? 'Edit Estimate' : 'Create Estimate') : (editId ? 'Edit Sales Invoice' : 'Create Sales Invoice')}
           actions={
             <Button variant="outline" onClick={() => router.push(listPath)}>
               Cancel
