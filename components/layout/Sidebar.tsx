@@ -116,6 +116,12 @@ export function sidebarContentOffset(design: SidebarDesign, open: boolean, onRig
   return open ? (floating ? 'md:ml-64' : 'md:ml-[15.5rem]') : floating ? 'md:ml-[4.5rem]' : 'md:ml-16'
 }
 
+/** Width the sidebar takes from the viewport edge (matches sidebarContentOffset). */
+export function sidebarEdgeWidth(design: SidebarDesign, open: boolean): string {
+  const floating = SIDEBAR_SKINS[design].floating
+  return open ? (floating ? '16rem' : '15.5rem') : floating ? '4.5rem' : '4rem'
+}
+
 export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
@@ -189,13 +195,14 @@ export default function Sidebar() {
       className={cn(
         // Floating designs sit 0.5rem in from the edges; their right edge lines up with the
         // content offset from sidebarContentOffset(). Docked designs run flush to the edge.
-        // Stop above the fixed bottom menubar so the last items stay visible.
-        'fixed z-40 hidden overflow-hidden transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block',
+        // Runs the full height; the bottom menubar starts beside it (see DashboardLayout).
+        // Above the bar so the hover overlay covers it.
+        'fixed z-[45] hidden overflow-hidden transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block',
         skin.shell,
         skin.floating
-          ? cn('top-2 rounded-3xl bottom-[calc(var(--app-bottom-nav-offset,0px)+0.5rem)]', onRight ? 'right-2' : 'left-2')
+          ? cn('top-2 bottom-2 rounded-3xl', onRight ? 'right-2' : 'left-2')
           : cn(
-              'top-0 rounded-none bottom-[var(--app-bottom-nav-offset,0px)]',
+              'top-0 bottom-0 rounded-none',
               onRight ? 'right-0 border-l border-border' : 'left-0 border-r border-border',
               skin.reversed && 'border-transparent'
             ),

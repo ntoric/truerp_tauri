@@ -122,6 +122,16 @@ const TRANSACTION_TYPE_OPTIONS = [
   { value: 'profit_distribution', label: 'Profit Distribution' },
 ]
 
+// What an account-less mapping row actually routes to, so the select shows
+// (and Save keeps) the real destination: a saved row is Cash in hand, while a
+// never-saved non-cash method falls back to the primary bank on the backend.
+function defaultMappingSelection(row: PaymentMethodMapping, primaryAccountId: string | null): string {
+  if (row.configured === false && row.payment_method !== 'cash' && primaryAccountId) {
+    return primaryAccountId
+  }
+  return CASH_IN_HAND_VALUE
+}
+
 function accountIdForApi(selected: string): string | null {
   if (!selected || selected === CASH_IN_HAND_VALUE || selected === OWNER_EQUITY_VALUE) return null
   return selected
@@ -192,15 +202,17 @@ export default function CashBankPage() {
   const [activeTab, setActiveTab] = useState<'accounts' | 'transactions' | 'settings'>('accounts')
   const [showStats, setShowStats] = useStatsDefaultOpen()
 
+  const primaryAccountId = summary?.bank_accounts.find((acc) => acc.is_primary)?.id ?? null
+
   useEffect(() => {
     const next: Record<string, string> = {}
     for (const row of paymentMethodMappings) {
       next[row.payment_method] = isInitialInvestmentMethod(row.payment_method)
         ? OWNER_EQUITY_VALUE
-        : row.bank_account_id || CASH_IN_HAND_VALUE
+        : row.bank_account_id || defaultMappingSelection(row, primaryAccountId)
     }
     setMappingAccounts(next)
-  }, [paymentMethodMappings])
+  }, [paymentMethodMappings, primaryAccountId])
 
   const [page, setPage] = useState(1)
   const [transactionsTotal, setTransactionsTotal] = useState(0)
@@ -967,12 +979,12 @@ export default function CashBankPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div
-                  className="flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40"
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40"
                   title="View cash in-hand transactions"
                   onClick={() => openAccountTransactions(CASH_IN_HAND_VALUE)}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-blue-50 p-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="shrink-0 rounded-lg bg-blue-50 p-2.5">
                       <Wallet className="h-5 w-5 text-blue-600" />
                     </div>
                     <div>
@@ -992,30 +1004,33 @@ export default function CashBankPage() {
                     {summary?.bank_accounts.map((account) => (
                       <div
                         key={account.id}
-                        className="flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40"
+                        className="flex cursor-pointer flex-col gap-3 rounded-lg border p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40 sm:flex-row sm:items-center sm:justify-between"
                         title="View transactions for this account"
                         onClick={() => openAccountTransactions(account.id)}
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="rounded-lg bg-blue-50 p-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="shrink-0 rounded-lg bg-blue-50 p-2.5">
                             <Building2 className="h-5 w-5 text-blue-600" />
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-gray-900">{account.account_name}</p>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="break-words font-medium text-gray-900">{account.account_name}</p>
                               {account.is_primary && (
                                 <StatusBadge tone="warning">Primary</StatusBadge>
                               )}
                             </div>
                             <p className="text-sm text-gray-500">{account.bank_name} - {account.account_type}</p>
-                            <p className="text-xs text-gray-400">{account.account_number} | {account.ifsc_code}</p>
+                            <p className="break-all text-xs text-gray-400">
+                              {[account.account_number, account.ifsc_code].filter(Boolean).join(' | ')}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-t pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+                          <div className="text-left sm:text-right">
                             <p className="text-base font-bold text-gray-900">{formatCurrency(account.balance)}</p>
                             <p className="text-xs text-gray-500">Balance</p>
                           </div>
+                          <div className="flex items-center gap-2">
                           <Allow any="cash_bank.manage"><Button
                             variant={account.is_primary ? 'secondary' : 'outline'}
                             size="sm"
@@ -1039,6 +1054,7 @@ export default function CashBankPage() {
                           >
                             <Trash2 className="h-4 w-4 text-red-600" />
                           </Button></Allow>
+                          </div>
                         </div>
                       </div>
                     ))}

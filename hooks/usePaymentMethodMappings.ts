@@ -9,6 +9,8 @@ export interface PaymentMethodMapping {
   payment_method: string
   label: string
   bank_account_id: string | null
+  /** True when the store saved this row; absent from older servers/caches. */
+  configured?: boolean
 }
 
 export function usePaymentMethodMappings() {
@@ -62,6 +64,12 @@ export function usePaymentMethodMappings() {
         return acc?.account_name || 'Mapped account'
       }
       if (paymentMethod === 'cash') {
+        return 'Cash in hand'
+      }
+      // A saved row without an account routes to Cash in hand on the backend
+      // (resolveBankAccountForPaymentMode); only never-saved methods fall
+      // back to the primary bank.
+      if (row?.configured) {
         return 'Cash in hand'
       }
       const primary = accounts.find((a) => a.is_primary)

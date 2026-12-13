@@ -519,6 +519,15 @@ aside button:focus-visible {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Desktop: the sidebar runs full height, so the bar starts beside it. */
+@media (min-width: 768px) {
+  .app-bottom-menubar {
+    left: var(--app-sidebar-left, 0px) !important;
+    right: var(--app-sidebar-right, 0px) !important;
+    width: auto;
+  }
+}
+
 /*
   Keep full-viewport modal shells / dialogs above the sticky bottom menubar.
   Unlayered so these beat Tailwind inset-0 / max-h utilities.

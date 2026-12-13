@@ -2,7 +2,7 @@
 
 import { ReactNode, Suspense, useEffect, createContext, useContext } from 'react'
 import { usePathname } from 'next/navigation'
-import Sidebar, { sidebarContentOffset } from './Sidebar'
+import Sidebar, { sidebarContentOffset, sidebarEdgeWidth } from './Sidebar'
 import Header from './Header'
 import BottomMenubar, { shouldReserveBottomMenubarSpace } from './BottomMenubar'
 import NavigationProgress from './NavigationProgress'
@@ -96,7 +96,21 @@ export default function DashboardLayout({
   // sidebar is hidden and BottomMenubar reserves space instead.
   const isPosPage = pathname === '/pos' || pathname.startsWith('/pos/')
   const sidebarOpen = isPosPage || prefs.sidebarStyle === 'expanded'
-  const contentOffset = sidebarContentOffset(prefs.sidebarDesign, sidebarOpen, prefs.sidebarPosition === 'right')
+  const sidebarOnRight = prefs.sidebarPosition === 'right'
+  const contentOffset = sidebarContentOffset(prefs.sidebarDesign, sidebarOpen, sidebarOnRight)
+  // The sidebar runs full height on desktop; the bottom menubar starts beside it.
+  const sidebarEdge = sidebarEdgeWidth(prefs.sidebarDesign, sidebarOpen)
+  // Set on <html>: BottomMenubar is portaled to <body>, outside this tree.
+  useEffect(() => {
+    if (nested) return
+    const root = document.documentElement.style
+    root.setProperty('--app-sidebar-left', sidebarOnRight ? '0px' : sidebarEdge)
+    root.setProperty('--app-sidebar-right', sidebarOnRight ? sidebarEdge : '0px')
+    return () => {
+      root.removeProperty('--app-sidebar-left')
+      root.removeProperty('--app-sidebar-right')
+    }
+  }, [nested, sidebarOnRight, sidebarEdge])
   const showShell =
     !nested && !!user && !loading && !hideNavigation && !isShellLessPath(pathname)
   const reserveBottomNav = showShell && shouldReserveBottomMenubarSpace(pathname)
