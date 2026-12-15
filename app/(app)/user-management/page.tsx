@@ -35,6 +35,7 @@ import {
   QrCode,
   ChevronsUpDown,
   Plus,
+  ShieldCheck,
 } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { QRCodeSVG } from 'qrcode.react'
@@ -94,6 +95,10 @@ interface Permission {
   label?: string
   description: string
   sort_order?: number
+  /** Only super admins may add it to a role or take it away. */
+  super_admin_only?: boolean
+  /** The current user may add it to a role or take it away. */
+  grantable?: boolean
 }
 
 interface Role {
@@ -104,6 +109,8 @@ interface Role {
   is_active: boolean
   system_key?: string
   permissions?: Permission[]
+  /** False when the role has access the current user lacks. */
+  editable?: boolean
 }
 
 interface ActivityLog {
@@ -331,9 +338,10 @@ function RoleMultiSelect({
 
 export default function UserManagementPage() {
   const { user, loading: authLoading } = useAuth()
-  const { stores, activeStore } = useStore()
+  const { stores, activeStore, refreshStores } = useStore()
   const { confirm, confirmDialog } = useConfirmDialog()
   const isSA = !!user && isSuperAdmin(user.role)
+  const canManageRoles = !!user && can(user, 'roles.manage')
 
   const [activeTab, setActiveTab] = useState('users')
   const [loading, setLoading] = useState(true)
@@ -344,13 +352,13 @@ export default function UserManagementPage() {
   const assignableRoles = useMemo(
     () => [
       ...assignableRolesFor(user?.role),
-      ...(isSA
+      ...(canManageRoles
         ? roles
             .filter((r) => !r.system_key && r.is_active)
             .map((r) => ({ value: `${CUSTOM_ROLE_PREFIX}${r.id}`, label: r.name }))
         : []),
     ],
-    [user?.role, isSA, roles]
+    [user?.role, canManageRoles, roles]
   )
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([])
@@ -366,6 +374,8 @@ export default function UserManagementPage() {
   })
   const [roleForm, setRoleForm] = useState(EMPTY_ROLE_FORM)
   const [roleDialogOpen, setRoleDialogOpen] = useState(false)
+  const [adminAccessOpen, setAdminAccessOpen] = useState(false)
+  const [superAdminOnlyIds, setSuperAdminOnlyIds] = useState<string[]>([])
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null)
   const [twoFa, setTwoFa] = useState({
     enabled: false,
@@ -399,27 +409,22 @@ export default function UserManagementPage() {
   )
 
   const fetchCore = useCallback(async () => {
-    if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) return
+    if (!user || !can(user, 'users.read', 'users.create', 'users.update', 'users.delete', 'roles.manage')) return
     setLoading(true)
     try {
-      const usersPath = isSuperAdmin(user.role) ? '/settings/users?all=true' : '/settings/users'
-      const requests: Promise<Response | null>[] = [
-        apiFetch(`/user-management/overview${isSuperAdmin(user.role) ? '?all=true' : ''}`),
+      const sa = isSuperAdmin(user.role)
+      const usersPath = sa ? '/settings/users?all=true' : '/settings/users'
+      const none = Promise.resolve(null)
+      const manageRoles = can(user, 'roles.manage')
+      const [overviewRes, usersRes, twoFaRes, rolesRes, permsRes, activityRes, auditRes] = await Promise.all([
+        apiFetch(`/user-management/overview${sa ? '?all=true' : ''}`),
         apiFetch(usersPath),
         apiFetch('/user-management/2fa/status'),
-      ]
-
-      if (isSuperAdmin(user.role)) {
-        requests.push(
-          apiFetch('/compliance/roles'),
-          apiFetch('/compliance/permissions'),
-          apiFetch('/user-management/activity-logs'),
-          apiFetch('/audit/logs?per_page=25')
-        )
-      }
-
-      const [overviewRes, usersRes, twoFaRes, rolesRes, permsRes, activityRes, auditRes] =
-        await Promise.all(requests)
+        manageRoles ? apiFetch('/compliance/roles') : none,
+        manageRoles ? apiFetch('/compliance/permissions') : none,
+        sa ? apiFetch('/user-management/activity-logs') : none,
+        sa ? apiFetch('/audit/logs?per_page=25') : none,
+      ])
 
       if (overviewRes?.ok) setOverview(await overviewRes.json())
       if (usersRes?.ok) setUsers(await usersRes.json())
@@ -434,9 +439,9 @@ export default function UserManagementPage() {
         }))
       }
 
-      if (isSuperAdmin(user.role)) {
-        if (rolesRes?.ok) setRoles(await rolesRes.json())
-        if (permsRes?.ok) setPermissions(await permsRes.json())
+      if (rolesRes?.ok) setRoles(await rolesRes.json())
+      if (permsRes?.ok) setPermissions(await permsRes.json())
+      if (sa) {
         if (activityRes?.ok) setActivityLogs(await activityRes.json())
         if (auditRes?.ok) {
           const data = await auditRes.json()
@@ -453,7 +458,7 @@ export default function UserManagementPage() {
   }, [user])
 
   useEffect(() => {
-    if (!authLoading && user && can(user, 'users.read', 'users.create', 'users.update', 'users.delete')) {
+    if (!authLoading && user && can(user, 'users.read', 'users.create', 'users.update', 'users.delete', 'roles.manage')) {
       fetchCore()
     } else if (!authLoading) {
       setLoading(false)
@@ -644,6 +649,71 @@ export default function UserManagementPage() {
       permissionIds: role.permissions?.map((p) => p.id) || [],
     })
     setRoleDialogOpen(true)
+  }
+
+  const grantableIds = useMemo(
+    () => new Set(permissions.filter((p) => p.grantable !== false).map((p) => p.id)),
+    [permissions]
+  )
+
+  // Admins are only sent permissions they have; of those, super admin only
+  // ones stay visible but locked.
+  const roleLockReason = (p: Permission) =>
+    p.grantable === false ? 'Only a super admin can change this' : undefined
+
+  const visiblePermissionIds = useMemo(() => new Set(permissions.map((p) => p.id)), [permissions])
+
+  const [togglingAdminRoles, setTogglingAdminRoles] = useState(false)
+  const setAdminRoleManagement = async (enabled: boolean) => {
+    if (!activeStore) return
+    setTogglingAdminRoles(true)
+    try {
+      const res = await apiFetch(`/stores/${activeStore.id}/admin-role-management`, {
+        method: 'PUT',
+        body: JSON.stringify({ enabled }),
+      })
+      if (res.ok) {
+        await refreshStores()
+        notifySuccess(
+          enabled
+            ? `Admins of ${activeStore.name} can now manage roles`
+            : `Admins of ${activeStore.name} can no longer manage roles`
+        )
+      } else {
+        const err = await res.json().catch(() => ({}))
+        notifyError(err.error || 'Failed to update store')
+      }
+    } finally {
+      setTogglingAdminRoles(false)
+    }
+  }
+
+  const startAdminAccess = () => {
+    setSuperAdminOnlyIds(permissions.filter((p) => p.super_admin_only).map((p) => p.id))
+    setAdminAccessOpen(true)
+  }
+
+  const handleSaveAdminAccess = async () => {
+    setSaving(true)
+    try {
+      const chosen = new Set(superAdminOnlyIds)
+      const res = await apiFetch('/compliance/permissions/super-admin-only', {
+        method: 'PUT',
+        body: JSON.stringify({
+          super_admin_only: permissions.filter((p) => chosen.has(p.id)).map((p) => p.name),
+        }),
+      })
+      if (res.ok) {
+        setPermissions(await res.json())
+        notifySuccess('Admin access saved')
+        setAdminAccessOpen(false)
+      } else {
+        const err = await res.json().catch(() => ({}))
+        notifyError(err.error || 'Failed to save admin access')
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   const setup2FA = async () => {
@@ -870,7 +940,7 @@ export default function UserManagementPage() {
             {isSA && <TabsTrigger value="super-admin">Super Admin</TabsTrigger>}
             {isSA && <TabsTrigger value="admins">Admin users</TabsTrigger>}
             {isSA && <TabsTrigger value="staff">Staff users</TabsTrigger>}
-            {isSA && <TabsTrigger value="roles">Roles &amp; permissions</TabsTrigger>}
+            {canManageRoles && <TabsTrigger value="roles">Roles &amp; permissions</TabsTrigger>}
             {isSA && <TabsTrigger value="activity">Activity logs</TabsTrigger>}
             {isSA && <TabsTrigger value="audit">Audit trails</TabsTrigger>}
             <TabsTrigger value="2fa">Two-factor auth</TabsTrigger>
@@ -1059,7 +1129,7 @@ export default function UserManagementPage() {
             </TabsContent>
           )}
 
-          {isSA && (
+          {canManageRoles && (
             <TabsContent value="roles" className="space-y-4">
               <Card>
                 <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
@@ -1070,14 +1140,43 @@ export default function UserManagementPage() {
                       set per store: you are editing {activeStore?.name || 'the selected store'}. Custom
                       roles are shared by all stores, and people with several roles get their combined
                       access.
+                      {!isSA &&
+                        ' You see only the permissions you have yourself. Those marked Super admin only can be changed only by your super admin.'}
                     </CardDescription>
                   </div>
-                  <Button type="button" onClick={startCreateRole}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    New role
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {isSA && (
+                      <Button type="button" variant="outline" onClick={startAdminAccess}>
+                        <ShieldCheck className="mr-2 h-4 w-4" />
+                        Admin access
+                      </Button>
+                    )}
+                    <Button type="button" onClick={startCreateRole}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      New role
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                  {isSA && activeStore && (
+                    <div className="flex items-start justify-between gap-4 rounded-lg border bg-muted/30 p-3">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="admin-role-management" className="font-medium">
+                          Admins can manage roles &amp; permissions in {activeStore.name}
+                        </Label>
+                        <p className="text-sm text-muted-foreground">
+                          People with the Admin role in this store can create and edit roles, using only
+                          permissions they have themselves. Each store has its own setting.
+                        </p>
+                      </div>
+                      <Switch
+                        id="admin-role-management"
+                        checked={!!activeStore.admin_role_management}
+                        disabled={togglingAdminRoles}
+                        onCheckedChange={setAdminRoleManagement}
+                      />
+                    </div>
+                  )}
                   <div className="space-y-3">
                     {roles.map((role) => (
                       <div
@@ -1095,14 +1194,21 @@ export default function UserManagementPage() {
                           </p>
                           <p className="text-sm text-muted-foreground">{role.description}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {role.permissions?.length ?? 0} of {permissions.length} permissions allowed
+                            {(role.permissions ?? []).filter((p) => visiblePermissionIds.has(p.id)).length} of{' '}
+                            {permissions.length} permissions allowed
                           </p>
                         </div>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => startEditRole(role)}>
-                            Edit
-                          </Button>
-                          {!role.is_default && !role.system_key && (
+                          {role.editable === false ? (
+                            <span className="text-xs text-muted-foreground">
+                              Has access you don&apos;t have
+                            </span>
+                          ) : (
+                            <Button size="sm" variant="outline" onClick={() => startEditRole(role)}>
+                              Edit
+                            </Button>
+                          )}
+                          {role.editable !== false && !role.is_default && !role.system_key && (
                             <Button
                               size="sm"
                               variant="destructive"
@@ -1374,8 +1480,9 @@ export default function UserManagementPage() {
                     onValueChange={(id) =>
                       setRoleForm((prev) => ({
                         ...prev,
-                        permissionIds:
-                          roles.find((r) => r.id === id)?.permissions?.map((p) => p.id) || [],
+                        permissionIds: (roles.find((r) => r.id === id)?.permissions ?? [])
+                          .filter((p) => grantableIds.has(p.id))
+                          .map((p) => p.id),
                       }))
                     }
                   >
@@ -1396,6 +1503,8 @@ export default function UserManagementPage() {
                 permissions={permissions}
                 selected={roleForm.permissionIds}
                 onChange={(ids) => setRoleForm((prev) => ({ ...prev, permissionIds: ids }))}
+                lockReason={(p) => roleLockReason(p as Permission)}
+                tag={(p) => ((p as Permission).super_admin_only ? 'Super admin only' : undefined)}
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setRoleDialogOpen(false)}>
@@ -1407,6 +1516,34 @@ export default function UserManagementPage() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={adminAccessOpen} onOpenChange={setAdminAccessOpen}>
+          <DialogContent className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>Admin access to permissions</DialogTitle>
+              <DialogDescription>
+                Ticked permissions are super admin only: only a super admin can add them to a role or take
+                them away. Anyone else with &ldquo;Manage roles &amp; permissions&rdquo; can give out the rest,
+                as long as they have that permission themselves. Whether admins can manage roles at all is
+                set per store on the Roles &amp; permissions tab.
+              </DialogDescription>
+            </DialogHeader>
+            <PermissionPicker
+              permissions={permissions}
+              selected={superAdminOnlyIds}
+              onChange={setSuperAdminOnlyIds}
+              wording={{ selected: 'super admin only', all: 'Lock all', none: 'Unlock all' }}
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAdminAccessOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={handleSaveAdminAccess} disabled={saving}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
         <Dialog

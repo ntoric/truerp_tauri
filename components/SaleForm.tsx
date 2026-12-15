@@ -520,7 +520,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       description: product.name,
       hsn_code: product.hsn_code || '',
       quantity: parseItemNumber(quantity, 1),
-      unit_price: productSaleUnitPrice(product),
+      unit_price: batchSaleUnitPrice(product, modalBatchStock(product.id)),
       discount: 0,
       tax_rate: productTaxRate(product),
       unit: product.unit,
@@ -534,10 +534,25 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     }
   }
 
+  const modalBatchStock = (productId: string): ProductBatchStock | null => {
+    const batchNo = modalBatches[productId] || ''
+    return batchNo ? (productBatches[productId] ?? []).find((b) => b.batch_no === batchNo) ?? null : null
+  }
+
   const modalBatchFields = (productId: string): Pick<InvoiceItem, 'batch_no' | 'exp_date'> => {
     const batchNo = modalBatches[productId] || ''
-    const batch = batchNo ? (productBatches[productId] ?? []).find((b) => b.batch_no === batchNo) : undefined
+    const batch = modalBatchStock(productId)
     return { batch_no: batchNo, exp_date: batch?.exp_date ? String(batch.exp_date).slice(0, 10) : '' }
+  }
+
+  /**
+   * Line unit price for a product sold from a batch: the batch's own sale price when it has one
+   * (same tax-inclusive/exclusive basis as the product's price), else the product's sale price.
+   */
+  const batchSaleUnitPrice = (product: Product, batch: ProductBatchStock | null | undefined): number => {
+    const batchPrice = Number(batch?.sale_price ?? 0)
+    if (batch && batchPrice > 0) return productSaleUnitPrice({ ...product, sale_price: batchPrice })
+    return productSaleUnitPrice(product)
   }
 
   const applyTaxToInvoiceItem = (item: InvoiceItem, interState: boolean): InvoiceItem => {
@@ -586,12 +601,16 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
         const line = prev[lineIndex]
         if (!line || line.product_id !== product.id || line.batch_no) return prev
         const copy = [...prev]
-        copy[lineIndex] = {
-          ...line,
-          batch_no: first.batch_no,
-          exp_date: first.exp_date ? String(first.exp_date).slice(0, 10) : '',
-          enable_batching: true,
-        }
+        copy[lineIndex] = applyTaxToInvoiceItem(
+          {
+            ...line,
+            batch_no: first.batch_no,
+            exp_date: first.exp_date ? String(first.exp_date).slice(0, 10) : '',
+            enable_batching: true,
+            unit_price: batchSaleUnitPrice(product, first),
+          },
+          isInterState
+        )
         return copy
       })
     })
@@ -601,14 +620,23 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     setItems((prev) => {
       if (!prev[index]) return prev
       const next = [...prev]
-      next[index] = {
-        ...next[index],
-        batch_no: batchNo,
-        // Existing batch → its expiry; new batch → keep what the user entered; cleared → none.
-        exp_date: batch
-          ? batch.exp_date ? String(batch.exp_date).slice(0, 10) : ''
-          : batchNo ? next[index].exp_date : '',
-      }
+      const line = next[index]
+      const product = products.find((p) => p.id === line.product_id)
+      // Existing batch → its own sale price; cleared → back to the product price;
+      // a newly typed batch has no price yet, so keep whatever the line has.
+      const unitPrice = product && (batch || !batchNo) ? batchSaleUnitPrice(product, batch) : line.unit_price
+      next[index] = applyTaxToInvoiceItem(
+        {
+          ...line,
+          batch_no: batchNo,
+          // Existing batch → its expiry; new batch → keep what the user entered; cleared → none.
+          exp_date: batch
+            ? batch.exp_date ? String(batch.exp_date).slice(0, 10) : ''
+            : batchNo ? line.exp_date : '',
+          unit_price: unitPrice,
+        },
+        isInterState
+      )
       return next
     })
   }

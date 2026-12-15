@@ -12,6 +12,9 @@ export interface ProductBatchStock {
   quantity: number
   available_qty: number
   average_cost: number
+  /** Batch's own selling price (same tax basis as the product's sale price); 0/absent → use the product price. */
+  sale_price?: number
+  mrp?: number
 }
 
 /** Batches with available qty for a product, ordered FEFO. Prefers the POS cache so billing never waits on the network. */

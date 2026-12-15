@@ -884,6 +884,8 @@ export default function POSPage() {
       : Math.max(1, Math.round(quantity))
     let batch_no = ''
     let exp_date: string | null = null
+    // A batched line is billed at the batch's own sale price when it has one.
+    let lineProduct = product
 
     if (product.enable_batching) {
       const batches = await fetchProductBatches(product.id)
@@ -896,6 +898,8 @@ export default function POSPage() {
       } else {
         batch_no = picked.batch_no || ''
         exp_date = picked.exp_date ?? null
+        const batchPrice = Number(picked.sale_price ?? 0)
+        if (batchPrice > 0) lineProduct = { ...product, sale_price: batchPrice }
       }
     }
 
@@ -909,7 +913,7 @@ export default function POSPage() {
       updateTab(activeTabId, {
         cart: [
           ...activeTab.cart,
-          { product, quantity: q, total: cartLineTotal(product, q), batch_no, exp_date },
+          { product: lineProduct, quantity: q, total: cartLineTotal(lineProduct, q), batch_no, exp_date },
         ],
       })
     }

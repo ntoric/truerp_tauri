@@ -33,6 +33,8 @@ export interface StoreSummary {
   email?: string
   is_active: boolean
   force_update?: boolean
+  /** People with the built-in Admin role may manage roles in this store. */
+  admin_role_management?: boolean
   app_version?: string | null
   app_version_seen_at?: string | null
   user_count?: number

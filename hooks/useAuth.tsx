@@ -2,7 +2,7 @@
 
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react'
 import { API_BASE } from '@/lib/utils'
-import { clearAuthToken, getAuthToken, setAuthToken } from '@/lib/authToken'
+import { clearAuthToken, getAuthToken, setAuthToken, tokenNeedsRefresh } from '@/lib/authToken'
 import { clearActiveStoreId, getActiveStoreId, setActiveStoreId } from '@/lib/storeSelection'
 import { offlineStorage } from '@/lib/offlineStorage'
 import { setPOSAuthExpired } from '@/lib/posAuthGate'
@@ -43,6 +43,48 @@ function clearAuthAndRedirect() {
   window.location.href = `/login?next=${encodeURIComponent(path)}`
 }
 
+const TOKEN_REFRESHED_EVENT = 'truerp:token-refreshed'
+let refreshInFlight: Promise<string | null> | null = null
+
+/**
+ * Trade the current (still valid) session token for a fresh one. Concurrent
+ * callers share one request. Failures are silent: the session simply keeps the
+ * old token until it is renewed later or genuinely expires.
+ */
+export function refreshSessionToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight
+  const current = getAuthToken()
+  if (!current) return Promise.resolve(null)
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${current}` },
+        signal: abortAfter(10000),
+      })
+      if (!res.ok) return null
+      const data: { token?: string } = await res.json()
+      // Signed out or switched account meanwhile: don't resurrect the old session.
+      if (!data.token || getAuthToken() !== current) return null
+      setAuthToken(data.token)
+      window.dispatchEvent(new CustomEvent<string>(TOKEN_REFRESHED_EVENT, { detail: data.token }))
+      return data.token
+    } catch {
+      return null
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+  return refreshInFlight
+}
+
+/** Start a background refresh once the token is past half its lifetime. */
+function maybeRefreshSessionToken() {
+  if (typeof window === 'undefined') return
+  const current = getAuthToken()
+  if (current && tokenNeedsRefresh(current)) void refreshSessionToken()
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [token, setToken] = useState<string | null>(null)
@@ -71,6 +113,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return () => clearTimeout(timer)
     }
   }, [loading, user, token, profileRetry])
+
+  // Keep long-open windows signed in: renew the token before it expires.
+  // Timers pause while the machine sleeps, so also check on focus/visibility.
+  useEffect(() => {
+    const check = () => maybeRefreshSessionToken()
+    const onRefreshed = (e: Event) => setToken((e as CustomEvent<string>).detail)
+    check()
+    const interval = window.setInterval(check, 5 * 60 * 1000)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    window.addEventListener(TOKEN_REFRESHED_EVENT, onRefreshed)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+      window.removeEventListener(TOKEN_REFRESHED_EVENT, onRefreshed)
+    }
+  }, [])
 
   // Role permissions can change while someone is signed in: reload them when
   // they return to the app, and when the server refuses something.
@@ -261,6 +321,7 @@ function abortAfter(timeoutMs: number, existing?: AbortSignal | null): AbortSign
 }
 
 export async function apiFetch(path: string, options: RequestInit & { timeoutMs?: number } = {}) {
+  maybeRefreshSessionToken()
   const token = getAuthToken()
   const storeId = getActiveStoreId()
   const isFormData = options.body instanceof FormData

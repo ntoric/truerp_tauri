@@ -22,7 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import ProductItemCodeField from '@/components/ProductItemCodeField'
 import BarcodeScanner from '@/components/ui/BarcodeScanner'
-import { Package, Plus, Search, Trash2, Download, Upload, Printer, Edit, MoreVertical, Eye, Power, Loader2, ChevronUp, ChevronDown, ArrowUpDown } from 'lucide-react'
+import { Package, Plus, Search, Trash2, Download, Upload, Printer, Edit, MoreVertical, Eye, Power, Layers, Loader2, ChevronUp, ChevronDown, ArrowUpDown } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { FieldError } from '@/components/ui/field-error'
 import { useFormErrors } from '@/hooks/useFormErrors'
@@ -1533,6 +1533,12 @@ export default function ProductsPage() {
                             <Edit className="h-4 w-4 mr-2" />
                             Edit
                           </DropdownMenuItem></Allow>
+                          {p.enable_batching && (
+                            <Allow any={['inventory.read', 'inventory.adjust']}><DropdownMenuItem onClick={() => router.push(`/inventory/batches/${p.id}`)}>
+                              <Layers className="h-4 w-4 mr-2" />
+                              Batch Stock
+                            </DropdownMenuItem></Allow>
+                          )}
                           <DropdownMenuItem onClick={() => handlePrintLabel(p.id)}>
                             <Printer className="h-4 w-4 mr-2" />
                             Print Label

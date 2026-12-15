@@ -15,6 +15,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/products/edit': ['products.update'],
   '/categories': ['categories.manage'],
   '/inventory': ['inventory.read', 'inventory.adjust', 'inventory.transfer'],
+  '/inventory/batches': ['inventory.read', 'inventory.adjust'],
   '/warehouses': ['warehouses.manage', 'inventory.read'],
   '/warehouses/create': ['warehouses.manage'],
   '/purchase-invoices': ['purchases.read'],
@@ -76,7 +77,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/loyalty': ['loyalty.read', 'loyalty.manage'],
   '/notifications': ['notifications.read'],
   '/my-plan': ['plan.manage'],
-  '/user-management': ['users.read', 'users.create', 'users.update', 'users.delete'],
+  '/user-management': ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.manage'],
   '/audit': ['audit.read'],
   '/customer-portal': ['customer_portal.manage'],
   // Settings itself stays open: it holds each user's own account and appearance.

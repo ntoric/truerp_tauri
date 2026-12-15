@@ -106,7 +106,7 @@ interface InvoiceCustomFieldDef {
 export default function SettingsPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user: authUser } = useAuth()
+  const { user: authUser, logout } = useAuth()
   const { isPageEnabled } = usePageFeatures()
   const { confirm, confirmDialog } = useConfirmDialog()
   const remindersEnabled = isPageEnabled('/settings/reminders')
@@ -309,11 +309,8 @@ export default function SettingsPage() {
     }
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    router.push('/login')
-  }
+  // Shared logout clears the token cookie and active store too, not only localStorage.
+  const handleLogout = () => logout()
 
   const handleBusinessSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

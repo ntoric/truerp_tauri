@@ -116,7 +116,7 @@ export function BatchPicker({ batches, value, onChange, onOpen, loading, placeho
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-64 p-1"
+        className="w-72 p-1"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => {
           if (inputRef.current?.parentElement?.contains(e.target as Node)) e.preventDefault()
@@ -147,6 +147,9 @@ export function BatchPicker({ batches, value, onChange, onOpen, loading, placeho
                 <Check className={cn('h-3 w-3 shrink-0', b.batch_no === value ? 'opacity-100' : 'opacity-0')} />
                 <span className="min-w-0 flex-1 truncate font-medium">{b.batch_no}</span>
                 {bExp && <span className="shrink-0 text-gray-500">Exp {bExp}</span>}
+                {Number(b.sale_price ?? 0) > 0 && (
+                  <span className="shrink-0 tabular-nums text-gray-700">₹{Number(b.sale_price).toFixed(2)}</span>
+                )}
                 <span className={cn('shrink-0 tabular-nums', qty > 0 ? 'text-emerald-600' : 'text-red-500')}>{qty}</span>
               </button>
             )

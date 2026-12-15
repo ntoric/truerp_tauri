@@ -2,6 +2,7 @@
 
 import Allow from '@/components/Allow'
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { Search, X, Plus } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { matchesSearch } from '@/lib/search'
@@ -49,6 +50,7 @@ export const ProductCombobox = React.forwardRef<HTMLInputElement, ProductCombobo
   const [highlightIndex, setHighlightIndex] = React.useState(0)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
   const containerRef = React.useRef<HTMLDivElement>(null)
+  const dropdownRef = React.useRef<HTMLDivElement>(null)
   const [dropdownStyle, setDropdownStyle] = React.useState<React.CSSProperties>({})
 
   const selected = React.useMemo(
@@ -80,16 +82,17 @@ export const ProductCombobox = React.forwardRef<HTMLInputElement, ProductCombobo
   React.useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false)
-        setQuery('')
-      }
+      const target = e.target as Node
+      if (containerRef.current?.contains(target) || dropdownRef.current?.contains(target)) return
+      setOpen(false)
+      setQuery('')
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
-  React.useEffect(() => {
+  // Layout effect so the portaled dropdown is positioned before first paint.
+  React.useLayoutEffect(() => {
     if (!open) return
     const updatePosition = () => {
       if (!inputRef.current) return
@@ -205,8 +208,11 @@ export const ProductCombobox = React.forwardRef<HTMLInputElement, ProductCombobo
         )}
       </div>
 
-      {open && (
-        <div style={dropdownStyle} className="flex max-h-72 flex-col overflow-hidden rounded-md border bg-popover shadow-md">
+      {open && typeof document !== 'undefined' && createPortal(
+        // Portaled to <body>: ancestors with backdrop-filter/transform (e.g. the
+        // "glass" card style) would otherwise trap this fixed dropdown and the
+        // table's overflow wrapper would clip it.
+        <div ref={dropdownRef} style={dropdownStyle} className="flex max-h-72 flex-col overflow-hidden rounded-md border bg-popover shadow-md">
           <div className="min-h-0 flex-1 overflow-y-auto p-1">
             {filtered.length === 0 && !onCreateNew ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
@@ -264,7 +270,8 @@ export const ProductCombobox = React.forwardRef<HTMLInputElement, ProductCombobo
               </span>
             </button>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
