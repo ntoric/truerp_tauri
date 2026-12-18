@@ -17,9 +17,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { notifyError } from '@/lib/notify'
+import { notifyError, notifySuccess } from '@/lib/notify'
+import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
 import { isSuperAdmin } from '@/lib/roles'
-import { Plus, Search, MoreVertical, Edit, Trash2, CheckCircle, Eye, RotateCcw } from 'lucide-react'
+import { Plus, Search, MoreVertical, Edit, Trash2, CheckCircle, Eye, RotateCcw, Ban } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { usePagination } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -39,6 +40,7 @@ interface SalesReturn {
 
 export default function SalesReturnsPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
+  const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const { user } = useAuth()
   const canDelete = can(user, 'sales_returns.delete')
   const [returns, setReturns] = useState<SalesReturn[]>([])
@@ -100,6 +102,34 @@ export default function SalesReturnsPage() {
     } catch (err) {
       console.error(err)
       notifyError('An error occurred')
+    }
+  }
+
+  const handleCancelReturn = async (ret: { id: string; return_number: string; status: string }) => {
+    const processed = ret.status === 'processed'
+    const reason = await requestCancelReason({
+      title: `Cancel sales return ${ret.return_number}?`,
+      description: processed
+        ? 'Returned stock is taken back out, refunds paid are cancelled, and any credit given to the customer or applied to the invoice is reversed. This cannot be undone.'
+        : 'The draft stays on record as cancelled and can no longer be processed. This cannot be undone.',
+      confirmLabel: 'Cancel return',
+    })
+    if (!reason) return
+    try {
+      const res = await apiFetch(`/sales-returns/${ret.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        notifySuccess('Sales return cancelled')
+        fetchReturns()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel sales return')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel sales return')
     }
   }
 
@@ -312,6 +342,15 @@ export default function SalesReturnsPage() {
                                   Delete
                                 </DropdownMenuItem></Allow>
                               )}
+                              {ret.status !== 'cancelled' && (
+                                <Allow any="sales_returns.cancel"><DropdownMenuItem
+                                  onClick={() => handleCancelReturn(ret)}
+                                  className="text-red-600"
+                                >
+                                  <Ban className="mr-2 h-4 w-4" />
+                                  Cancel
+                                </DropdownMenuItem></Allow>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>
@@ -346,6 +385,7 @@ export default function SalesReturnsPage() {
         </Card>
       </div>
       {confirmDialog}
+      {cancelReasonDialog}
     </DashboardLayout>
   )
 }

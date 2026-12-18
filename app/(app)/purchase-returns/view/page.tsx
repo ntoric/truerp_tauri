@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, Ban, Pencil } from 'lucide-react'
+import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
+import { notifyError, notifySuccess } from '@/lib/notify'
 import BrandLoader from '@/components/BrandLoader'
 
 interface PurchaseReturnItem {
@@ -36,6 +38,9 @@ interface PurchaseReturn {
   refund_mode: string
   notes: string
   items: PurchaseReturnItem[]
+  cancel_reason?: string
+  cancelled_at?: string
+  cancelled_by?: string
 }
 
 function PurchaseReturnViewContent() {
@@ -43,6 +48,7 @@ function PurchaseReturnViewContent() {
   const id = searchParams.get('id')
   const [purchaseReturn, setPurchaseReturn] = useState<PurchaseReturn | null>(null)
   const [loading, setLoading] = useState(true)
+  const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
 
   useEffect(() => {
     if (id) fetchReturn()
@@ -56,6 +62,35 @@ function PurchaseReturnViewContent() {
       console.error(err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleCancelReturn = async () => {
+    if (!purchaseReturn) return
+    const processed = purchaseReturn.status === 'processed'
+    const reason = await requestCancelReason({
+      title: `Cancel purchase return ${purchaseReturn.return_number}?`,
+      description: processed
+        ? 'The return stays on record but stops counting: its stock entries are removed, any refund received is reversed, and credit taken against the vendor or the bill is restored. This cannot be undone.'
+        : 'The draft stays on record as cancelled and can no longer be processed. This cannot be undone.',
+      confirmLabel: 'Cancel return',
+    })
+    if (!reason) return
+    try {
+      const res = await apiFetch(`/purchase-returns/${purchaseReturn.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        notifySuccess('Purchase return cancelled')
+        await fetchReturn()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel purchase return')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel purchase return')
     }
   }
 
@@ -99,14 +134,38 @@ function PurchaseReturnViewContent() {
               <ArrowLeft className="mr-2 h-4 w-4" /> Back
             </Button>
           </Link>
-          {purchaseReturn.status === 'draft' && (
-            <Allow any="purchase_returns.update"><Link href={`/purchase-returns/create?id=${purchaseReturn.id}`}>
-              <Button variant="outline">
-                <Pencil className="mr-2 h-4 w-4" /> Edit
-              </Button>
-            </Link></Allow>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {purchaseReturn.status === 'draft' && (
+              <Allow any="purchase_returns.update"><Link href={`/purchase-returns/create?id=${purchaseReturn.id}`}>
+                <Button variant="outline">
+                  <Pencil className="mr-2 h-4 w-4" /> Edit
+                </Button>
+              </Link></Allow>
+            )}
+            {purchaseReturn.status !== 'cancelled' && (
+              <Allow any="purchase_returns.cancel">
+                <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => void handleCancelReturn()}>
+                  <Ban className="mr-2 h-4 w-4" /> Cancel Return
+                </Button>
+              </Allow>
+            )}
+          </div>
         </div>
+
+        {purchaseReturn.status === 'cancelled' && (
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <Ban className="mt-0.5 h-4 w-4 flex-shrink-0" />
+            <div>
+              <p className="font-medium">This purchase return is cancelled</p>
+              <p className="mt-0.5">
+                {purchaseReturn.cancel_reason ? `Reason: ${purchaseReturn.cancel_reason}` : 'No reason recorded.'}
+                {purchaseReturn.cancelled_by ? ` · By ${purchaseReturn.cancelled_by}` : ''}
+                {purchaseReturn.cancelled_at ? ` · ${formatDate(purchaseReturn.cancelled_at)}` : ''}
+              </p>
+              <p className="mt-0.5 text-red-700">It no longer counts toward stock, refunds, vendor balance or reports.</p>
+            </div>
+          </div>
+        )}
 
         <Card className="border-2">
           <CardContent className="p-8">
@@ -208,6 +267,7 @@ function PurchaseReturnViewContent() {
           </CardContent>
         </Card>
       </div>
+      {cancelReasonDialog}
     </DashboardLayout>
   )
 }

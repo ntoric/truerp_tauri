@@ -17,7 +17,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { accountingExportDateStamp, downloadCsv } from '@/lib/accountingExport'
-import { Plus, Search, MoreVertical, Edit, Trash2, CheckCircle, Download, RotateCcw } from 'lucide-react'
+import { Plus, Search, MoreVertical, Edit, Trash2, CheckCircle, Download, RotateCcw, Ban } from 'lucide-react'
+import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
+import { notifyError, notifySuccess } from '@/lib/notify'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { usePagination } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -38,6 +40,7 @@ interface PurchaseReturn {
 
 export default function PurchaseReturnsPage() {
   const { confirm, confirmDialog } = useConfirmDialog()
+  const { requestCancelReason, cancelReasonDialog } = useCancelReasonDialog()
   const [returns, setReturns] = useState<PurchaseReturn[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -110,6 +113,34 @@ export default function PurchaseReturnsPage() {
       }
     } catch (err) {
       console.error(err)
+    }
+  }
+
+  const handleCancelReturn = async (ret: { id: string; return_number: string; status: string }) => {
+    const processed = ret.status === 'processed'
+    const reason = await requestCancelReason({
+      title: `Cancel purchase return ${ret.return_number}?`,
+      description: processed
+        ? 'Its stock entries are removed, any refund received is reversed, and credit taken against the vendor or the bill is restored. This cannot be undone.'
+        : 'The draft stays on record as cancelled and can no longer be processed. This cannot be undone.',
+      confirmLabel: 'Cancel return',
+    })
+    if (!reason) return
+    try {
+      const res = await apiFetch(`/purchase-returns/${ret.id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        notifySuccess('Purchase return cancelled')
+        fetchReturns()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        notifyError(data.error || 'Failed to cancel purchase return')
+      }
+    } catch (err) {
+      console.error(err)
+      notifyError('Failed to cancel purchase return')
     }
   }
 
@@ -224,25 +255,38 @@ export default function PurchaseReturnsPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <Allow any="purchase_returns.update"><DropdownMenuItem asChild>
-                                <Link href={`/purchase-returns/create?id=${ret.id}`} className="flex items-center">
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit
-                                </Link>
-                              </DropdownMenuItem></Allow>
+                              {ret.status === 'draft' && (
+                                <Allow any="purchase_returns.update"><DropdownMenuItem asChild>
+                                  <Link href={`/purchase-returns/create?id=${ret.id}`} className="flex items-center">
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit
+                                  </Link>
+                                </DropdownMenuItem></Allow>
+                              )}
                               {ret.status === 'draft' && (
                                 <Allow any={['purchase_returns.create', 'purchase_returns.update']}><DropdownMenuItem onClick={() => handleProcessReturn(ret.id)}>
                                   <CheckCircle className="mr-2 h-4 w-4" />
                                   Process
                                 </DropdownMenuItem></Allow>
                               )}
-                              <Allow any="purchase_returns.delete"><DropdownMenuItem
-                                onClick={() => handleDeleteReturn(ret.id)}
-                                className="text-red-600"
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem></Allow>
+                              {ret.status === 'draft' && (
+                                <Allow any="purchase_returns.delete"><DropdownMenuItem
+                                  onClick={() => handleDeleteReturn(ret.id)}
+                                  className="text-red-600"
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                                </DropdownMenuItem></Allow>
+                              )}
+                              {ret.status !== 'cancelled' && (
+                                <Allow any="purchase_returns.cancel"><DropdownMenuItem
+                                  onClick={() => handleCancelReturn(ret)}
+                                  className="text-red-600"
+                                >
+                                  <Ban className="mr-2 h-4 w-4" />
+                                  Cancel
+                                </DropdownMenuItem></Allow>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>
@@ -276,6 +320,7 @@ export default function PurchaseReturnsPage() {
         </Card>
       </div>
       {confirmDialog}
+      {cancelReasonDialog}
     </DashboardLayout>
   )
 }
