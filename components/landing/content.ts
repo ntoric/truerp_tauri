@@ -192,6 +192,16 @@ export const BUSINESS = {
   lastUpdated: '13 December 2026',
 }
 
+/*
+ * Floating WhatsApp chat on the home page (WhatsAppWidget). The number is in
+ * international format without "+"; the message is pre-typed in WhatsApp and
+ * the visitor can edit it before sending.
+ */
+export const WHATSAPP_CHAT = {
+  number: '918606490227',
+  message: 'Hi TruERP team, I would like to know more about TruERP for my business.',
+}
+
 export const SUPPORT_CHANNELS = [
   SUPPORT.phone && { icon: Phone, label: 'Call us', value: SUPPORT.phone, href: `tel:${SUPPORT.phone.replace(/[^\d+]/g, '')}` },
   SUPPORT.whatsapp && {
