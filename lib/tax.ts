@@ -12,7 +12,7 @@
 
 export type TaxRegime = 'none' | 'gst' | 'vat'
 export type GstScheme = 'regular' | 'composition'
-export type VatCategory = 'standard' | 'zero_rated' | 'exempt' | 'out_of_scope'
+export type VatCategory = 'standard' | 'zero_rated' | 'export' | 'exempt' | 'out_of_scope'
 
 export interface TaxRegion {
   code: string
@@ -62,7 +62,8 @@ export interface TaxSettingsResponse {
 
 export const VAT_CATEGORIES: { value: VatCategory; label: string; hint: string }[] = [
   { value: 'standard', label: 'Standard rated', hint: 'Charged at the standard VAT rate' },
-  { value: 'zero_rated', label: 'Zero rated (0%)', hint: 'Exports, international transport, some health and education' },
+  { value: 'zero_rated', label: 'Zero rated (0%)', hint: 'Domestic zero-rated supplies: some health, education, international transport' },
+  { value: 'export', label: 'Export (0%)', hint: 'Goods or services exported outside the country; reported separately on KSA, Bahrain and Oman returns' },
   { value: 'exempt', label: 'Exempt', hint: 'Residential property, local passenger transport, some financial services' },
   { value: 'out_of_scope', label: 'Out of scope', hint: 'Not a supply for VAT; left off the VAT return' },
 ]
@@ -187,6 +188,7 @@ export function normalizeVatCategory(value: unknown): VatCategory | '' {
   const v = String(value ?? '').trim().toLowerCase().replace(/-/g, '_')
   if (v === 'zero_rated' || v === 'zero' || v === 'zero_rate') return 'zero_rated'
   if (v === 'exempt') return 'exempt'
+  if (v === 'export' || v === 'exports' || v === 'zero_rated_export') return 'export'
   if (v === 'out_of_scope' || v === 'outside_scope' || v === 'oos') return 'out_of_scope'
   if (v === 'standard') return 'standard'
   return ''

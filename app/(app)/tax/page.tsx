@@ -47,8 +47,13 @@ interface VATReturn {
   vat_number: string
   from: string
   to: string
+  sales_title?: string
+  expenses_title?: string
+  summary_title?: string
   sales: VATBox[]
   expenses: VATBox[]
+  /** Net-tax boxes of the country's form (UAE 12–14, KSA 13–16, …). */
+  summary?: VATBox[]
   due_tax: number
   recoverable_tax: number
   payable: number
@@ -109,10 +114,17 @@ export default function TaxReportsPage() {
 
   const exportCSV = () => {
     if (!vatReturn) return
-    const rows = [['Box', 'Description', 'Amount', 'VAT', 'Adjustment'], ...[...vatReturn.sales, ...vatReturn.expenses].map((b) => [b.box, b.label, b.amount.toFixed(2), b.vat.toFixed(2), b.adjustment.toFixed(2)])]
-    rows.push(['12', 'Total value of due tax for the period', '', vatReturn.due_tax.toFixed(2), ''])
-    rows.push(['13', 'Total value of recoverable tax for the period', '', vatReturn.recoverable_tax.toFixed(2), ''])
-    rows.push(['14', 'Payable tax for the period', '', vatReturn.payable.toFixed(2), ''])
+    const d = tax.decimals
+    const rows = [
+      ['Box', 'Description', 'Amount', 'VAT', 'Adjustment'],
+      ...[...vatReturn.sales, ...vatReturn.expenses, ...(vatReturn.summary ?? [])].map((b) => [
+        b.box,
+        b.label,
+        b.amount.toFixed(d),
+        b.vat.toFixed(d),
+        b.adjustment.toFixed(d),
+      ]),
+    ]
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     const a = document.createElement('a')
@@ -218,14 +230,21 @@ export default function TaxReportsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <BoxTable title="VAT on sales and all other outputs" boxes={vatReturn.sales} money={money} />
-              <BoxTable title="VAT on expenses and all other inputs" boxes={vatReturn.expenses} money={money} />
+              <BoxTable title={vatReturn.sales_title || 'VAT on sales and all other outputs'} boxes={vatReturn.sales} money={money} />
+              <BoxTable title={vatReturn.expenses_title || 'VAT on expenses and all other inputs'} boxes={vatReturn.expenses} money={money} />
               <table className="w-full text-sm">
-                <caption className="sr-only">Net VAT due</caption>
+                <caption className="mb-2 text-left font-medium">{vatReturn.summary_title || 'Net VAT due'}</caption>
                 <tbody>
-                  <tr className="border-b"><td className="w-12 py-2 font-mono text-xs text-muted-foreground">12</td><td>Total value of due tax for the period</td><td className="text-right tabular-nums">{money(vatReturn.due_tax)}</td></tr>
-                  <tr className="border-b"><td className="py-2 font-mono text-xs text-muted-foreground">13</td><td>Total value of recoverable tax for the period</td><td className="text-right tabular-nums">{money(vatReturn.recoverable_tax)}</td></tr>
-                  <tr className="font-semibold"><td className="py-2 font-mono text-xs text-muted-foreground">14</td><td>{vatReturn.payable >= 0 ? 'Payable tax for the period' : 'Refundable tax for the period'}</td><td className="text-right tabular-nums">{money(Math.abs(vatReturn.payable))}</td></tr>
+                  {(vatReturn.summary ?? []).map((b, i, all) => {
+                    const last = i === all.length - 1
+                    return (
+                      <tr key={b.box + b.label} className={last ? 'font-semibold' : 'border-b'}>
+                        <td className="w-12 py-2 font-mono text-xs text-muted-foreground">{b.box}</td>
+                        <td>{b.label}</td>
+                        <td className="text-right tabular-nums">{money(b.vat)}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
               <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
@@ -272,9 +291,9 @@ function BoxTable({ title, boxes, money }: { title: string; boxes: VATBox[]; mon
       </thead>
       <tbody>
         {boxes.map((b) => {
-          const total = b.box === '8' || b.box === '11'
+          const total = /total/i.test(b.label)
           return (
-            <tr key={b.box} className={`border-b ${total ? 'font-semibold' : ''}`}>
+            <tr key={b.box + b.label} className={`border-b ${total ? 'font-semibold' : ''}`}>
               <td className="py-2 font-mono text-xs text-muted-foreground">{b.box}</td>
               <td>{b.label}</td>
               <td className="text-right tabular-nums">{money(b.amount)}</td>
