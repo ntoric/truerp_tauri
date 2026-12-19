@@ -41,8 +41,6 @@ interface Business {
   gstin: string
   pan: string
   state_code: string
-  supply_state: string
-  supply_state_code: string
   address: string
   city: string
   state: string
@@ -118,7 +116,7 @@ export default function SettingsPage() {
   
   // Business state
   const [business, setBusiness] = useState<Business>({
-    name: '', gstin: '', pan: '', state_code: '', supply_state: '', supply_state_code: '', address: '', city: '', state: '', pincode: '',
+    name: '', gstin: '', pan: '', state_code: '', address: '', city: '', state: '', pincode: '',
     phone: '', email: '', bank_name: '', account_number: '', ifsc_code: '', upi_id: '',
     logo_url: '', logo_aspect_ratio: 'square', signature_url: '',
     enable_ai_hsn_search: false, enable_ai_bill_parsing: false, gemini_api_key: '',
@@ -231,8 +229,6 @@ export default function SettingsPage() {
         const data = await res.json()
         setBusiness({
           ...data,
-          supply_state: data.supply_state || '',
-          supply_state_code: data.supply_state_code || '',
           logo_aspect_ratio: normalizeLogoAspectRatio(data.logo_aspect_ratio),
           allow_negative_stock: data.allow_negative_stock === true,
         })
@@ -775,10 +771,6 @@ export default function SettingsPage() {
                       <Label htmlFor="pan">PAN Number</Label>
                       <Input id="pan" value={business.pan} onChange={(e) => handleChange('pan', e.target.value, setBusiness)} placeholder="AAAAA0000A" />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="state_code">State Code</Label>
-                      <Input id="state_code" value={business.state_code} onChange={(e) => handleChange('state_code', e.target.value, setBusiness)} placeholder="33" />
-                    </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="address">Address</Label>
                       <Input id="address" value={business.address} onChange={(e) => handleChange('address', e.target.value, setBusiness)} />
@@ -804,29 +796,9 @@ export default function SettingsPage() {
                         emptyMessage="No state found"
                         clearable
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="supply_state">State of Supply</Label>
-                      <SearchableSelect
-                        value={business.supply_state}
-                        onValueChange={(value) =>
-                          setBusiness((prev) => ({
-                            ...prev,
-                            supply_state: value,
-                            supply_state_code: value ? (STATE_CODE_BY_NAME[value] ?? prev.supply_state_code) : '',
-                          }))
-                        }
-                        options={INDIAN_STATES.map((s) => ({ value: s.name, label: s.name }))}
-                        placeholder="Select state of supply"
-                        searchPlaceholder="Search states..."
-                        emptyMessage="No state found"
-                        clearable
-                      />
-                      <p className="text-xs text-muted-foreground">Printed on bills of supply with its state code.</p>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="supply_state_code">State of Supply Code</Label>
-                      <Input id="supply_state_code" value={business.supply_state_code} onChange={(e) => handleChange('supply_state_code', e.target.value, setBusiness)} placeholder="33" maxLength={2} />
+                      <p className="text-xs text-muted-foreground">
+                        Printed as State of Supply on bills{business.state_code ? ` (${business.state} - ${business.state_code})` : ''}.
+                      </p>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="pincode">Pincode</Label>

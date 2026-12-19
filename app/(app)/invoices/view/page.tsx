@@ -137,7 +137,7 @@ function InvoiceViewContent() {
       const res = await apiFetch('/business', { timeoutMs: 5000 })
       if (res.ok) {
         const b = await res.json()
-        setSupplyState(formatSupplyState(b?.supply_state, b?.supply_state_code))
+        setSupplyState(formatSupplyState(b?.state, b?.state_code))
       }
     } catch (err) {
       console.error(err)

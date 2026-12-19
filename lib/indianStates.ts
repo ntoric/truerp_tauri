@@ -55,7 +55,7 @@ const STATE_NAME_BY_CODE: Record<string, string> = Object.fromEntries(
 )
 
 /**
- * Formats a store's state of supply as "Tamil Nadu (Code: 33)", deriving the
+ * Formats a store's state of supply as "Tamil Nadu - 33", deriving the
  * missing name or code. Returns '' when neither is set.
  */
 export function formatSupplyState(name?: string | null, code?: string | null): string {
@@ -63,7 +63,7 @@ export function formatSupplyState(name?: string | null, code?: string | null): s
   let c = String(code || '').trim()
   if (!c && n) c = STATE_CODE_BY_NAME[n] || ''
   if (!n && c) n = STATE_NAME_BY_CODE[c] || ''
-  if (n && c) return `${n} (Code: ${c})`
-  if (c) return `Code: ${c}`
+  if (n && c) return `${n} - ${c}`
+  if (c) return c
   return n
 }

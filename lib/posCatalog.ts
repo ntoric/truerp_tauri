@@ -59,11 +59,10 @@ export async function hydratePOSSnapshot(): Promise<void> {
         const snapshot: POSReceiptBusiness = {
           name: business?.name,
           gstin: business?.gstin,
-          supply_state: business?.supply_state,
-          supply_state_code: business?.supply_state_code,
           address: business?.address,
           city: business?.city,
           state: business?.state,
+          state_code: business?.state_code,
           pincode: business?.pincode,
           phone: business?.phone,
           logo_data_url: logoDataUrl || undefined,

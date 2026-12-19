@@ -7,8 +7,7 @@ import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/ad
 export interface POSReceiptBusiness {
   name?: string
   gstin?: string
-  supply_state?: string
-  supply_state_code?: string
+  state_code?: string
   address?: string
   city?: string
   state?: string
@@ -136,7 +135,7 @@ export function buildPOSReceiptContent(
 
   lines.push(strong)
   lines.push('BILL OF SUPPLY')
-  const supplyState = formatSupplyState(business.supply_state, business.supply_state_code)
+  const supplyState = formatSupplyState(business.state, business.state_code)
   if (supplyState) {
     for (const line of wrapText(`State of Supply: ${supplyState}`, cols)) lines.push(line)
   }
