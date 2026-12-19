@@ -65,6 +65,8 @@ interface Party {
   state: string
   gstin: string
   trn?: string
+  building_number?: string
+  district?: string
   address: string
   pincode: string
   credit_limit: number
@@ -112,6 +114,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
   const { user } = useAuth()
   const { tax } = useTax()
   const isVat = tax.regime === 'vat'
+  const isSaudi = isVat && tax.country === 'SA'
   const canSeeBalances = can(user, 'parties.balances')
   // The filter would reveal who owes what, so it goes away with the balances.
   const balanceFilter = canSeeBalances ? balanceFilterState : 'all'
@@ -487,6 +490,8 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
       credit_limit: party.credit_limit,
       gstin: party.gstin,
       trn: party.trn ?? '',
+      building_number: party.building_number ?? '',
+      district: party.district ?? '',
       address: party.address,
       city: party.city,
       state: party.state,
@@ -727,6 +732,27 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                       placeholder={`${tax.numberLabel} (for B2B tax invoices)`}
                     />
                     <FieldError message={fieldErrors.trn} />
+                    {isSaudi && (
+                      <div className="mt-3 grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="building_number">Building number</Label>
+                          <Input
+                            id="building_number"
+                            inputMode="numeric"
+                            maxLength={4}
+                            value={formData.building_number ?? ''}
+                            onChange={(e) => updateFormField('building_number', e.target.value.replace(/\D/g, ''))}
+                            className={cn(fieldErrors.building_number && 'border-red-500')}
+                          />
+                          <FieldError message={fieldErrors.building_number} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="district">District</Label>
+                          <Input id="district" value={formData.district ?? ''} onChange={(e) => updateFormField('district', e.target.value)} />
+                        </div>
+                        <p className="col-span-2 text-xs text-muted-foreground">Required with street, city and postal code for B2B e-invoices (ZATCA).</p>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-1">

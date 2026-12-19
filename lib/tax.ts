@@ -30,6 +30,8 @@ export interface TaxProfile {
   regions?: TaxRegion[]
   region_label?: string
   return_form?: string
+  /** KSA: VAT rounded once per rate on the document total (ZATCA). */
+  document_vat_rounding?: boolean
 }
 
 export interface TaxSettings {
@@ -103,6 +105,8 @@ export interface ActiveTax {
   /** The business's VAT registration number (TRN), for receipts. */
   vatNumber: string
   decimals: number
+  /** KSA: VAT rounded once per rate on the document total (ZATCA BR-S-09). */
+  documentVatRounding?: boolean
 }
 
 const CACHE_KEY = 'truerp.taxSettings.v1'
@@ -153,6 +157,7 @@ export function activeTaxFromResponse(res: TaxSettingsResponse | null): ActiveTa
     label: res.tax_label || 'Tax',
     numberLabel: res.number_label || 'GSTIN',
     vatNumber: res.settings?.vat_number || '',
+    documentVatRounding: regime === 'vat' && !!res.profile?.document_vat_rounding,
     decimals: currencyDecimals(res.currency || 'INR'),
   }
 }
@@ -318,6 +323,34 @@ export function computeDocumentTax(
       })
     }
     if (charges > 0) chargesTax = roundTo(charges * tax.standardRate / 100, tax.decimals)
+    if (tax.documentVatRounding) {
+      // KSA: round line values to halalas, then VAT once per rate on the
+      // document's taxable total (lines + charges), as ZATCA validates.
+      lines = lines.map((l) => {
+        const taxable = roundTo(l.taxable, tax.decimals)
+        const tax_amount = roundTo(taxable * l.tax_rate / 100, tax.decimals)
+        return { ...l, taxable, tax_amount, total: taxable + tax_amount + l.cess }
+      })
+      const byRate = new Map<number, number>()
+      for (const l of lines) if (l.tax_rate > 0) byRate.set(l.tax_rate, (byRate.get(l.tax_rate) ?? 0) + l.taxable)
+      const ch = roundTo(charges, tax.decimals)
+      if (ch > 0) byRate.set(tax.standardRate, (byRate.get(tax.standardRate) ?? 0) + ch)
+      let taxTotal = 0
+      byRate.forEach((taxable, rate) => { taxTotal += roundTo(taxable * rate / 100, tax.decimals) })
+      taxTotal = roundTo(taxTotal, tax.decimals)
+      const taxableTotal = sum((l) => l.taxable)
+      return {
+        lines,
+        subTotal: sum((l) => l.gross),
+        discountTotal: sum((l) => l.discount),
+        taxableTotal,
+        taxTotal,
+        cgstTotal: 0, sgstTotal: 0, igstTotal: 0,
+        cessTotal: sum((l) => l.cess),
+        chargesTax: roundTo(taxTotal - sum((l) => l.tax_amount), tax.decimals),
+        grandTotal: roundTo(taxableTotal + ch + taxTotal + sum((l) => l.cess), tax.decimals),
+      }
+    }
     const linesTotal = sum((l) => l.total)
     return {
       lines,

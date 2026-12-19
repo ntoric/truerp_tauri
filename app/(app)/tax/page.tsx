@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { apiFetch } from '@/hooks/useAuth'
 import { useTax } from '@/hooks/useTax'
 import { formatTaxMoney } from '@/lib/tax'
+import ZatcaDocumentsCard from '@/components/tax/ZatcaDocumentsCard'
 
 interface TaxSummary {
   regime: string
@@ -253,6 +254,8 @@ export default function TaxReportsPage() {
             </CardContent>
           </Card>
         )}
+
+        {tax.regime === 'vat' && tax.country === 'SA' && <ZatcaDocumentsCard />}
 
         {summary?.notes && summary.regime === 'gst' && (
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">

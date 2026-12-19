@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, Percent, Save } from 'lucide-react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
+import ZatcaSettingsCard from '@/components/tax/ZatcaSettingsCard'
 import Allow from '@/components/Allow'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -265,6 +266,7 @@ export default function TaxSettingsPage() {
                 Save tax settings
               </Button>
             </div>
+            {data?.settings.regime === 'vat' && data.settings.country === 'SA' && <ZatcaSettingsCard />}
           </Allow>
         )}
       </div>

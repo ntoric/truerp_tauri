@@ -28,6 +28,7 @@ import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/ad
 import type { LoyaltySettings } from '@/lib/loyalty-types'
 import BrandLoader from '@/components/BrandLoader'
 import { useTax } from '@/hooks/useTax'
+import ZatcaInvoicePanel from '@/components/tax/ZatcaInvoicePanel'
 
 interface InvoiceItem {
   id: string
@@ -464,6 +465,7 @@ function InvoiceViewContent() {
                 <InvoiceAttachments invoiceId={invoice.id} />
               </CardContent>
             </Card>
+            {invoice.tax_regime === 'vat' && <ZatcaInvoicePanel invoiceId={invoice.id} />}
           </div>
         </div>
 

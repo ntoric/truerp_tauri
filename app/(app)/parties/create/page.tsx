@@ -308,6 +308,29 @@ export default function CreatePartyPage() {
                   />
                   <FieldError message={fieldErrors.trn} />
                 </div>
+                {tax.country === 'SA' && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="building_number">Building number</Label>
+                      <Input
+                        id="building_number"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={formData.building_number ?? ''}
+                        onChange={(e) => updateField('building_number', e.target.value.replace(/\D/g, ''))}
+                        className={cn(fieldErrors.building_number && 'border-red-500')}
+                      />
+                      <FieldError message={fieldErrors.building_number} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="district">District</Label>
+                      <Input id="district" value={formData.district ?? ''} onChange={(e) => updateField('district', e.target.value)} />
+                    </div>
+                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                      Street (address), city and postal code complete the national address required on B2B e-invoices.
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
           ) : (

@@ -12,6 +12,9 @@ export interface PartyFormValues {
   gstin: string
   /** VAT registration number (GCC TRN); used when the business is on VAT. */
   trn?: string
+  /** Saudi national address parts (ZATCA standard invoices). */
+  building_number?: string
+  district?: string
   address: string
   city: string
   state: string
@@ -31,6 +34,8 @@ export const EMPTY_PARTY_FORM: PartyFormValues = {
   credit_limit: 0,
   gstin: '',
   trn: '',
+  building_number: '',
+  district: '',
   address: '',
   city: '',
   state: '',
@@ -99,6 +104,10 @@ export function validatePartyForm(values: PartyFormValues): FieldErrors {
   const trnRe = VAT_NUMBER_RE[tax.country]
   if (isVat && trn && trnRe && !trnRe.test(trn)) {
     errors.trn = `Enter a valid ${tax.numberLabel}`
+  }
+  const building = (values.building_number ?? '').trim()
+  if (tax.country === 'SA' && building && !/^\d{4}$/.test(building)) {
+    errors.building_number = 'Building number must be 4 digits'
   }
 
   const gstin = values.gstin.trim().toUpperCase()
