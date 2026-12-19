@@ -2,6 +2,8 @@
 
 import type { InvoiceSettingsRecord, InvoiceTemplateCustomization } from '@/lib/invoiceTemplateSettings'
 import { invoiceLogoClass } from '@/lib/logoAspect'
+import { useTax } from '@/hooks/useTax'
+import { arabicAmountWords, arabicLabel, isBilingualInvoice } from '@/lib/arabicInvoice'
 
 export interface GstPreviewBusiness {
   name?: string
@@ -51,6 +53,8 @@ const SAMPLE_ITEMS = [
   },
 ]
 
+const SAMPLE_TOTAL = 11794.5
+
 function formatInr(n: number) {
   return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -66,6 +70,23 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
   const secondary = settings.secondary_color || '#374151'
   const cols = customization.item_columns
   const theme = settings.template
+  const { tax } = useTax()
+  const bilingual = isBilingualInvoice(customization.invoice_language, tax)
+
+  /** Arabic for an English label: inline after it, or stacked under it. */
+  const Ar = ({ en, stacked = false }: { en: string; stacked?: boolean }) => {
+    const ar = bilingual ? arabicLabel(en) : ''
+    if (!ar) return null
+    return (
+      <span
+        dir="rtl"
+        lang="ar"
+        className={stacked ? 'block text-[9px] font-normal text-gray-500' : 'ml-1.5 mr-0.5 font-normal'}
+      >
+        {ar}
+      </span>
+    )
+  }
 
   const companyName = business?.name || 'HONEYS WHOLESALE'
   const companyLine =
@@ -108,15 +129,21 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
               <p className="text-sm font-bold uppercase tracking-wide">{companyName}</p>
               <p className="mt-1 max-w-xs text-[10px] text-gray-600">{companyLine}</p>
               {customization.theme_settings.show_phone_on_invoice ? (
-                <p className="text-[10px] text-gray-600">Mobile {companyPhone}</p>
+                <p className="text-[10px] text-gray-600">
+                  Mobile<Ar en="Mobile" /> {companyPhone}
+                </p>
               ) : null}
             </div>
           </div>
           <div className="text-right">
             <p className="text-xs font-bold" style={{ color: theme === 'modern' ? '#fff' : primary }}>
               BILL OF SUPPLY
+              <Ar en="BILL OF SUPPLY" />
             </p>
-            <p className="text-[9px] text-gray-500">ORIGINAL FOR RECIPIENT</p>
+            <p className="text-[9px] text-gray-500">
+              ORIGINAL FOR RECIPIENT
+              <Ar en="ORIGINAL FOR RECIPIENT" />
+            </p>
           </div>
         </div>
       </div>
@@ -136,19 +163,28 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
         >
           {customization.invoice_details.show_invoice_number ? (
             <div>
-              <span className="opacity-80">Invoice No.</span>
+              <span className="opacity-80">
+                Invoice No.
+                <Ar en="Invoice No." />
+              </span>
               <p className="font-semibold">AABBCCDD/202</p>
             </div>
           ) : null}
           {customization.invoice_details.show_invoice_date ? (
             <div>
-              <span className="opacity-80">Invoice Date</span>
+              <span className="opacity-80">
+                Invoice Date
+                <Ar en="Invoice Date" />
+              </span>
               <p className="font-semibold">17/01/2023</p>
             </div>
           ) : null}
           {customization.invoice_details.show_due_date ? (
             <div>
-              <span className="opacity-80">Due Date</span>
+              <span className="opacity-80">
+                Due Date
+                <Ar en="Due Date" />
+              </span>
               <p className="font-semibold">16/02/2023</p>
             </div>
           ) : null}
@@ -156,7 +192,10 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
       )}
 
       <div className="mb-4">
-        <p className="mb-1 text-[10px] font-bold uppercase text-gray-500">Bill To</p>
+        <p className="mb-1 text-[10px] font-bold uppercase text-gray-500">
+          Bill To
+          <Ar en="BILL TO" />
+        </p>
         {customization.party_details.show_party_name ? (
           <p className="font-semibold">Sample Party</p>
         ) : null}
@@ -167,10 +206,14 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
         ) : null}
         {customization.party_details.show_party_phone &&
         customization.theme_settings.show_phone_on_invoice ? (
-          <p className="text-gray-600">Mobile +919876543210</p>
+          <p className="text-gray-600">
+            Mobile<Ar en="Mobile" /> +919876543210
+          </p>
         ) : null}
         {customization.party_details.show_party_gstin ? (
-          <p className="text-gray-600">GSTIN 07ABCCH2702H4ZZ</p>
+          <p className="text-gray-600">
+            GSTIN<Ar en="GSTIN" /> 07ABCCH2702H4ZZ
+          </p>
         ) : null}
       </div>
 
@@ -178,28 +221,52 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
         <thead>
           <tr style={{ backgroundColor: `${primary}15` }}>
             {cols.items ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">ITEMS</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">
+                ITEMS
+                <Ar en="ITEMS" stacked />
+              </th>
             ) : null}
             {cols.hsn ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">HSN</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">
+                HSN
+                <Ar en="HSN" stacked />
+              </th>
             ) : null}
             {cols.batch ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">BATCH</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">
+                BATCH
+                <Ar en="BATCH" stacked />
+              </th>
             ) : null}
             {cols.qty ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">QTY.</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold">
+                QTY.
+                <Ar en="QTY." stacked />
+              </th>
             ) : null}
             {cols.rate ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">RATE</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">
+                RATE
+                <Ar en="RATE" stacked />
+              </th>
             ) : null}
             {cols.disc ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">DISC.</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">
+                DISC.
+                <Ar en="DISC." stacked />
+              </th>
             ) : null}
             {cols.tax ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">TAX</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">
+                TAX
+                <Ar en="TAX" stacked />
+              </th>
             ) : null}
             {cols.amount ? (
-              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">AMOUNT</th>
+              <th className="border border-gray-200 px-2 py-1.5 text-right font-semibold">
+                AMOUNT
+                <Ar en="AMOUNT" stacked />
+              </th>
             ) : null}
           </tr>
         </thead>
@@ -252,13 +319,19 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
         <div>
           {customization.invoice_details.show_notes ? (
             <div className="mb-3">
-              <p className="font-semibold text-gray-700">Notes</p>
+              <p className="font-semibold text-gray-700">
+                Notes
+                <Ar en="Notes" />
+              </p>
               <p className="text-gray-600">Sample Note</p>
             </div>
           ) : null}
           {customization.invoice_details.show_terms_and_conditions && settings.show_terms ? (
             <div>
-              <p className="font-semibold text-gray-700">Terms and Conditions</p>
+              <p className="font-semibold text-gray-700">
+                Terms and Conditions
+                <Ar en="Terms and Conditions" />
+              </p>
               <p className="text-[9px] text-gray-500">
                 Goods once sold will not be taken back. Subject to local jurisdiction.
               </p>
@@ -267,11 +340,17 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
         </div>
         <div className="space-y-1 text-right text-[10px]">
           <div className="flex justify-between">
-            <span className="text-gray-600">Subtotal</span>
+            <span className="text-left text-gray-600">
+              Subtotal
+              <Ar en="Subtotal" stacked />
+            </span>
             <span>₹ 11,794.50</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-gray-600">Taxable Amount</span>
+            <span className="text-left text-gray-600">
+              Taxable Amount
+              <Ar en="Taxable Amount" stacked />
+            </span>
             <span>₹ 10,594.50</span>
           </div>
           <div className="flex justify-between text-gray-600">
@@ -286,37 +365,59 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
             className="flex justify-between border-t pt-1 text-sm font-bold"
             style={{ color: primary }}
           >
-            <span>Total Amount</span>
+            <span className="text-left">
+              Total Amount
+              <Ar en="Total Amount" stacked />
+            </span>
             <span>₹ 11,794.50</span>
           </div>
           {customization.invoice_details.show_received_amount ? (
             <div className="flex justify-between text-gray-600">
-              <span>Received Amount</span>
+              <span className="text-left">
+              Received Amount
+              <Ar en="Received Amount" stacked />
+            </span>
               <span>₹ 0.00</span>
             </div>
           ) : null}
           {customization.invoice_details.show_balance_due ? (
             <div className="flex justify-between font-medium">
-              <span>Balance</span>
+              <span className="text-left">
+              Balance
+              <Ar en="Balance" stacked />
+            </span>
               <span>₹ 11,794.50</span>
             </div>
           ) : null}
           {customization.theme_settings.show_party_balance ? (
             <>
               <div className="flex justify-between text-gray-600">
-                <span>Previous Balance</span>
+                <span className="text-left">
+              Previous Balance
+              <Ar en="Previous Balance" stacked />
+            </span>
                 <span>₹ 0.00</span>
               </div>
               <div className="flex justify-between font-medium">
-                <span>Current Balance</span>
+                <span className="text-left">
+              Current Balance
+              <Ar en="Current Balance" stacked />
+            </span>
                 <span>₹ 11,794.50</span>
               </div>
             </>
           ) : null}
           {customization.invoice_details.show_amount_in_words ? (
-            <p className="pt-2 text-left text-[9px] text-gray-500">
-              Eleven Thousand Seven Hundred Ninety Four Rupees and Fifty Paise Only
-            </p>
+            <>
+              <p className="pt-2 text-left text-[9px] text-gray-500">
+                Eleven Thousand Seven Hundred Ninety Four Rupees and Fifty Paise Only
+              </p>
+              {bilingual ? (
+                <p dir="rtl" lang="ar" className="text-right text-[9px] text-gray-500">
+                  {arabicAmountWords(SAMPLE_TOTAL, 'INR')}
+                </p>
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>
