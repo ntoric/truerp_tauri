@@ -358,6 +358,17 @@ export default function BillingSettingsPanel() {
             <p className="text-xs text-muted-foreground">
               Stores in the same GST state code are charged CGST + SGST; others are charged IGST.
             </p>
+            <Field label="LUT number (ARN) for exports">
+              <Input
+                value={form.lut_number ?? ''}
+                onChange={(e) => set('lut_number', e.target.value)}
+                placeholder="e.g. AD290326000123X"
+              />
+            </Field>
+            <p className="text-xs text-muted-foreground">
+              Plans priced in a currency other than INR are exports of services: their invoices carry no GST and state
+              “Supply meant for export under LUT without payment of IGST” with this number.
+            </p>
           </Section>
 
           <Section icon={<FileText />} title="Invoice" hint="One invoice is issued for every billing cycle, including renewals.">

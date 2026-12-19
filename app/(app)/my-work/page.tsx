@@ -34,6 +34,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ADVANCE_TEXT_MAX, advancePayoutText, type AdvanceRequest } from '@/lib/advanceRequests'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { currencyMark } from '@/lib/tax'
 
 type Section = 'attendance' | 'mark' | 'salary' | 'payroll' | 'advances' | 'request'
 
@@ -763,7 +764,7 @@ function AdvanceRequestsSection({ canRequest, canWithdraw }: { canRequest: boole
                     <div className="space-y-2">
                       <Label htmlFor="advance-amount">Amount *</Label>
                       <div className="relative">
-                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-sm text-gray-500">₹</span>
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-sm text-gray-500">{currencyMark()}</span>
                         <Input
                           id="advance-amount"
                           type="number"

@@ -60,6 +60,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/reports/party-balance': ['reports.read'],
   '/reports/top-selling': ['reports.read'],
   '/gst': ['gst.read', 'gst.file'],
+  '/tax': ['gst.read', 'gst.file', 'reports.read'],
   '/e-invoicing': ['einvoice.manage'],
   '/my-work': ['my_work.attendance', 'my_work.mark', 'my_work.salary', 'my_work.payroll', 'my_work.advances', 'my_work.request'],
   '/staff': ['staff.read'],
@@ -87,6 +88,7 @@ const PAGE_PERMISSIONS: Record<string, string[]> = {
   '/settings/party-statement': ['parties.balances', 'settings.update'],
   '/settings/messaging': ['settings.read', 'settings.update', 'parties.balances'],
   '/settings/telegram': ['settings.read', 'settings.update'],
+  '/settings/tax': ['settings.read', 'settings.update'],
   '/settings/whatsapp-invoice': ['settings.read', 'settings.update'],
 }
 

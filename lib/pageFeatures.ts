@@ -40,6 +40,7 @@ export const TOGGLEABLE_PAGES: ToggleablePage[] = [
   { key: '/reports/top-selling', label: 'Top Selling Items', group: 'Reports' },
   { key: '/reports/party-balance', label: 'Party Balance Report', group: 'Reports' },
   { key: '/reports', label: 'Reports & Analytics', group: 'Reports' },
+  { key: '/tax', label: 'Tax Summary & VAT Return', group: 'GST' },
   { key: '/gst', label: 'GST Reports', group: 'GST' },
   { key: '/e-invoicing', label: 'E-Invoicing', group: 'GST' },
   { key: '/my-work', label: 'My Work', group: 'HR & Payroll' },

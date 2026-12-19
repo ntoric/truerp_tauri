@@ -37,6 +37,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { isSuperAdmin } from '@/lib/roles'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
+import { currencyPrefix } from '@/lib/tax'
 
 interface InventoryItemOption {
   id: string
@@ -2335,8 +2336,8 @@ export default function InventoryPage() {
                         <TableCell className="font-medium">{item.product_name}</TableCell>
                         <TableCell>{item.sku}</TableCell>
                         <TableCell>{item.stock_qty}</TableCell>
-                        <Allow any="products.cost_price"><TableCell>₹{item.cost_price.toFixed(2)}</TableCell></Allow>
-                        <Allow any="products.cost_price"><TableCell>₹{item.value.toFixed(2)}</TableCell></Allow>
+                        <Allow any="products.cost_price"><TableCell>{currencyPrefix()}{item.cost_price.toFixed(2)}</TableCell></Allow>
+                        <Allow any="products.cost_price"><TableCell>{currencyPrefix()}{item.value.toFixed(2)}</TableCell></Allow>
                         <TableCell>{item.outlet_name || item.outlet_id}</TableCell>
                       </TableRow>
                     ))
@@ -2478,7 +2479,7 @@ export default function InventoryPage() {
                         <TableCell className={entry.quantity < 0 ? 'text-red-600' : 'text-green-600'}>
                           {entry.quantity}
                         </TableCell>
-                        <Allow any="products.cost_price"><TableCell>₹{entry.cost_price.toFixed(2)}</TableCell></Allow>
+                        <Allow any="products.cost_price"><TableCell>{currencyPrefix()}{entry.cost_price.toFixed(2)}</TableCell></Allow>
                         <TableCell>{entry.batch_no || '-'}</TableCell>
                         <TableCell>{entry.item_code || '-'}</TableCell>
                         <TableCell>{entry.outlet_name || entry.outlet_id}</TableCell>
@@ -2662,7 +2663,7 @@ export default function InventoryPage() {
                         <TableCell>{stock.quantity}</TableCell>
                         <TableCell>{stock.reserved_qty}</TableCell>
                         <TableCell className="font-medium text-green-600">{stock.available_qty}</TableCell>
-                        <Allow any="products.cost_price"><TableCell>₹{stock.average_cost.toFixed(2)}</TableCell></Allow>
+                        <Allow any="products.cost_price"><TableCell>{currencyPrefix()}{stock.average_cost.toFixed(2)}</TableCell></Allow>
                         <TableCell>{stock.outlet_name || stock.outlet_id}</TableCell>
                         <TableCell>{new Date(stock.last_updated).toLocaleDateString()}</TableCell>
                       </TableRow>

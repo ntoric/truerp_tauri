@@ -59,6 +59,15 @@ export interface InvoiceMiscVisibility {
   show_eway_bill: boolean
 }
 
+/** Printed invoice language. "auto" = English + Arabic for Saudi VAT invoices, English otherwise. */
+export type InvoiceLanguage = 'auto' | 'en' | 'en_ar'
+
+export const INVOICE_LANGUAGE_OPTIONS: { id: InvoiceLanguage; label: string; description: string }[] = [
+  { id: 'auto', label: 'Automatic', description: 'English + Arabic for Saudi Arabia VAT invoices, English elsewhere' },
+  { id: 'en', label: 'English only', description: 'Print invoices in English' },
+  { id: 'en_ar', label: 'English + Arabic', description: 'Bilingual labels on every invoice (فاتورة ضريبية)' },
+]
+
 export interface InvoiceTemplateCustomization {
   theme_style_tags: string[]
   use_custom_theme: boolean
@@ -67,6 +76,7 @@ export interface InvoiceTemplateCustomization {
   party_details: PartyDetailVisibility
   item_columns: ItemTableColumnVisibility
   miscellaneous: InvoiceMiscVisibility
+  invoice_language: InvoiceLanguage
 }
 
 export interface InvoiceSettingsRecord {
@@ -163,6 +173,7 @@ export function defaultInvoiceTemplateCustomization(): InvoiceTemplateCustomizat
       show_qr_code: false,
       show_eway_bill: false,
     },
+    invoice_language: 'auto',
   }
 }
 

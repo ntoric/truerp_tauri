@@ -5,6 +5,7 @@ import { Check, ChevronDown, Layers, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import type { ProductBatchStock } from '@/lib/productBatches'
+import { currencyPrefix } from '@/lib/tax'
 
 interface BatchPickerProps {
   /** Batches for the line's product (FEFO-ordered). Rows with an empty batch_no are ignored. */
@@ -148,7 +149,7 @@ export function BatchPicker({ batches, value, onChange, onOpen, loading, placeho
                 <span className="min-w-0 flex-1 truncate font-medium">{b.batch_no}</span>
                 {bExp && <span className="shrink-0 text-gray-500">Exp {bExp}</span>}
                 {Number(b.sale_price ?? 0) > 0 && (
-                  <span className="shrink-0 tabular-nums text-gray-700">₹{Number(b.sale_price).toFixed(2)}</span>
+                  <span className="shrink-0 tabular-nums text-gray-700">{currencyPrefix()}{Number(b.sale_price).toFixed(2)}</span>
                 )}
                 <span className={cn('shrink-0 tabular-nums', qty > 0 ? 'text-emerald-600' : 'text-red-500')}>{qty}</span>
               </button>

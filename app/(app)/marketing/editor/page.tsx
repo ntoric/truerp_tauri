@@ -61,6 +61,7 @@ import {
   type Recurrence,
   type WATemplateSample,
 } from '@/lib/marketing'
+import { currencyPrefix } from '@/lib/tax'
 
 interface PartyLite {
   id: string
@@ -538,7 +539,7 @@ function CampaignEditor() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="discount">Discount</Label>
-                <Input id="discount" value={form.discount} onChange={(e) => set('discount', e.target.value)} placeholder="20% off / ₹100 off / Buy 1 Get 1" />
+                <Input id="discount" value={form.discount} onChange={(e) => set('discount', e.target.value)} placeholder={`20% off / ${currencyPrefix()}100 off / Buy 1 Get 1`} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="offer_code">Coupon / offer code</Label>

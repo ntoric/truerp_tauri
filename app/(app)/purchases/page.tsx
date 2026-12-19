@@ -24,6 +24,7 @@ import { notifyError } from '@/lib/notify'
 import { usePagination } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import PaginationControls from '@/components/ui/pagination-controls'
+import { formatTaxMoney } from '@/lib/tax'
 
 interface Party {
   name: string
@@ -89,7 +90,7 @@ export default function PurchasesPage() {
     finally { setLoading(false) }
   }
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val)
+  const formatCurrency = (val: number) => formatTaxMoney(val)
 
   const getVendorName = (item: { party?: Party; vendor?: Party }) =>
     item.party?.name || item.vendor?.name || 'N/A'

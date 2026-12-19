@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import {
   INVOICE_COLOR_SWATCHES,
+  INVOICE_LANGUAGE_OPTIONS,
   INVOICE_THEME_PRESETS,
   THEME_STYLE_TAG_OPTIONS,
   defaultInvoiceSettingsRecord,
@@ -333,6 +334,42 @@ export default function InvoiceTemplateSettingsEditor({ backHref = '/settings' }
                         <Check className="h-3 w-3 text-gray-900" />
                       </span>
                     ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <p className="mb-1 text-sm font-semibold text-gray-900">Invoice language</p>
+            <p className="mb-3 text-xs text-gray-500">
+              Used for downloaded, printed, WhatsApp and Telegram invoice PDFs. The preview stays in English.
+            </p>
+            <div role="radiogroup" aria-label="Invoice language" className="space-y-2">
+              {INVOICE_LANGUAGE_OPTIONS.map((opt) => {
+                const selected = customization.invoice_language === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => patchCustomization({ invoice_language: opt.id })}
+                    className={`flex w-full items-start gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${
+                      selected ? 'border-violet-500 bg-violet-50' : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-full border ${
+                        selected ? 'border-violet-600 bg-violet-600' : 'border-gray-300'
+                      }`}
+                    >
+                      {selected ? <Check className="h-3 w-3 text-white" /> : null}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-medium text-gray-900">{opt.label}</span>
+                      <span className="block text-xs text-gray-500">{opt.description}</span>
+                    </span>
                   </button>
                 )
               })}

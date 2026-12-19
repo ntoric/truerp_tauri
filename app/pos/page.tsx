@@ -41,6 +41,7 @@ import {
 import BarcodeScannerInput, { type BarcodeScannerInputHandle } from '@/components/ui/BarcodeScannerInput'
 import { printThermalContent } from '@/lib/printDocument'
 import { formatQty, linePayableTotal, lineTaxAmount, productSaleUnitPrice, productTaxRate, isProductGstEnabled, parseMoney, limitDecimalInput, roundMoney } from '@/lib/numbers'
+import { getActiveTax, roundPayable, roundTo, vatExclusiveCharge, vatExclusiveDiscount, currencyMark } from '@/lib/tax'
 import { fetchProductBatches, pickDefaultBatch } from '@/lib/productBatches'
 import { KeyboardShortcutsProvider, useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { useFormKeyboardShortcuts } from '@/hooks/useFormKeyboardShortcuts'
@@ -108,6 +109,7 @@ interface Product {
   unit: string
   tax_rate: number
   gst_enabled?: boolean
+  tax_category?: string
   category: string
   enable_batching?: boolean
 }
@@ -1126,6 +1128,21 @@ export default function POSPage() {
     }, 0)
   }
 
+  /**
+   * Tax on the bill as the server will compute it. Under VAT the bill
+   * discount reduces VAT proportionally and additional charges carry VAT;
+   * otherwise it is the line tax, as before.
+   */
+  const billTaxTotal = (saleDiscount: number) => {
+    const lineTax = getTaxTotal()
+    const t = getActiveTax()
+    if (t.regime !== 'vat') return lineTax
+    const cart = getCartTotal()
+    const discounted = cart > 0 ? lineTax * (1 - Math.min(saleDiscount, cart) / cart) : 0
+    const charges = getAdditionalCharges()
+    return roundTo(discounted + (charges - vatExclusiveCharge(charges)), t.decimals)
+  }
+
   const computeSaleDiscount = (cartTotal: number, type: 'amount' | 'percent', value: string) => {
     if (cartTotal <= 0) return 0
     const raw = parseMoney(value)
@@ -1225,9 +1242,9 @@ export default function POSPage() {
     )
   }
 
-  const getRoundedTotal = () => Math.max(0, Math.round(getExactTotal()))
+  const getRoundedTotal = () => Math.max(0, roundPayable(getExactTotal()))
 
-  const getRoundOff = () => roundMoney(getRoundedTotal() - getExactTotal())
+  const getRoundOff = () => roundTo(getRoundedTotal() - getExactTotal(), getActiveTax().decimals)
 
   const syncReceivedToPayable = (_prevPayable: number, nextPayable: number, delta = 0) => {
     if (!receivedEdited) return
@@ -1263,8 +1280,8 @@ export default function POSPage() {
     prevLoyaltyDiscountRef.current = nextLoyalty
     updateTab(activeTabId, { discountType: nextType, discountValue: nextValue })
     syncReceivedToPayable(
-      Math.max(0, Math.round(cartTotal - prevSale + addCharges - prevLoyalty)),
-      Math.max(0, Math.round(cartTotal - nextSale + addCharges - nextLoyalty)),
+      Math.max(0, roundPayable(cartTotal - prevSale + addCharges - prevLoyalty)),
+      Math.max(0, roundPayable(cartTotal - nextSale + addCharges - nextLoyalty)),
       nextSale - prevSale + (nextLoyalty - prevLoyalty)
     )
   }
@@ -1290,8 +1307,8 @@ export default function POSPage() {
       ? { autoDiscountApplied: true, autoDiscountValue: String(nextSale) }
       : { autoDiscountApplied: false })
     syncReceivedToPayable(
-      Math.max(0, Math.round(cartTotal - prevSale + addCharges - prevLoyalty)),
-      Math.max(0, Math.round(cartTotal - nextSale + addCharges - nextLoyalty)),
+      Math.max(0, roundPayable(cartTotal - prevSale + addCharges - prevLoyalty)),
+      Math.max(0, roundPayable(cartTotal - nextSale + addCharges - nextLoyalty)),
       nextSale - prevSale + (nextLoyalty - prevLoyalty)
     )
   }
@@ -1320,8 +1337,8 @@ export default function POSPage() {
     prevLoyaltyDiscountRef.current = nextLoyalty
     updateTab(activeTabId, { autoDiscountValue: clamped })
     syncReceivedToPayable(
-      Math.max(0, Math.round(cartTotal - prevSale + addCharges - prevLoyalty)),
-      Math.max(0, Math.round(cartTotal - nextSale + addCharges - nextLoyalty)),
+      Math.max(0, roundPayable(cartTotal - prevSale + addCharges - prevLoyalty)),
+      Math.max(0, roundPayable(cartTotal - nextSale + addCharges - nextLoyalty)),
       nextSale - prevSale + (nextLoyalty - prevLoyalty)
     )
   }
@@ -1376,8 +1393,8 @@ export default function POSPage() {
     prevLoyaltyDiscountRef.current = nextLoyalty
     updateTab(activeTabId, { invoicePromoId: promo?.id || '' })
     syncReceivedToPayable(
-      Math.max(0, Math.round(cartTotal - prevSale + addCharges - prevLoyalty)),
-      Math.max(0, Math.round(cartTotal - nextSale + addCharges - nextLoyalty)),
+      Math.max(0, roundPayable(cartTotal - prevSale + addCharges - prevLoyalty)),
+      Math.max(0, roundPayable(cartTotal - nextSale + addCharges - nextLoyalty)),
       nextSale - prevSale + (nextLoyalty - prevLoyalty)
     )
   }
@@ -1454,8 +1471,8 @@ export default function POSPage() {
     prevLoyaltyDiscountRef.current = nextDiscount
     setLoyaltyPointsToRedeem(nextPoints)
     syncReceivedToPayable(
-      Math.max(0, Math.round(billTotal - prevDiscount)),
-      Math.max(0, Math.round(billTotal - nextDiscount)),
+      Math.max(0, roundPayable(billTotal - prevDiscount)),
+      Math.max(0, roundPayable(billTotal - nextDiscount)),
       delta
     )
   }
@@ -1479,8 +1496,8 @@ export default function POSPage() {
     prevLoyaltyDiscountRef.current = nextLoyalty
     updateTab(activeTabId, { additionalChargeItems: nextItems })
     syncReceivedToPayable(
-      Math.max(0, Math.round(cartTotal - saleDiscount + prevAddCharges - prevLoyalty)),
-      Math.max(0, Math.round(cartTotal - saleDiscount + nextAddCharges - nextLoyalty)),
+      Math.max(0, roundPayable(cartTotal - saleDiscount + prevAddCharges - prevLoyalty)),
+      Math.max(0, roundPayable(cartTotal - saleDiscount + nextAddCharges - nextLoyalty)),
       nextAddCharges - prevAddCharges + (nextLoyalty - prevLoyalty)
     )
   }
@@ -2259,9 +2276,15 @@ export default function POSPage() {
         pos_session_id: session?.id,
         session_local_only: session?.local_only,
         session_opening_cash: session?.opening_cash,
-        ...(saleDiscount > 0 ? { invoice_discount: saleDiscount } : {}),
-        ...(getAdditionalCharges() > 0 ? { additional_charges: getAdditionalCharges() } : {}),
-        ...(chargeItems.length > 0 ? { additional_charge_items: chargeItems } : {}),
+        // Under VAT the server taxes the net amounts, so the cashier's
+        // tax-inclusive discount/charges are sent net of VAT (lib/tax).
+        ...(saleDiscount > 0
+          ? { invoice_discount: vatExclusiveDiscount(saleDiscount, getCartTotal() - getTaxTotal(), getCartTotal()) }
+          : {}),
+        ...(getAdditionalCharges() > 0 ? { additional_charges: vatExclusiveCharge(getAdditionalCharges()) } : {}),
+        ...(chargeItems.length > 0
+          ? { additional_charge_items: chargeItems.map((c) => ({ ...c, amount: vatExclusiveCharge(c.amount) })) }
+          : {}),
         ...(partyLoyaltyActive() && !partyOverride ? loyaltyRedeemPayload(loyaltySettings, loyaltyPointsToRedeem) : {}),
         items: cartSnapshot.map((item) => ({
           product_id: item.product.id,
@@ -2269,13 +2292,14 @@ export default function POSPage() {
           quantity: item.quantity,
           unit_price: productSaleUnitPrice(item.product),
           tax_rate: productTaxRate(item.product),
+          tax_category: item.product.tax_category || undefined,
           ...(item.discount ? { discount: item.discount } : {}),
           unit: item.product.unit || 'pcs',
           batch_no: item.batch_no || '',
           exp_date: item.exp_date || null,
           total: item.total,
         })),
-        tax_total: getTaxTotal(),
+        tax_total: billTaxTotal(saleDiscount),
         round_off: getRoundOff(),
         total: roundedTotal,
         sync_status: 'pending_sync',
@@ -2328,8 +2352,10 @@ export default function POSPage() {
               payment_splits: checkoutSplits,
               amount_paid: amountPaid,
               invoice_discount: saleDiscount,
-              additional_charges: sale.additional_charges,
-              additional_charge_items: sale.additional_charge_items,
+              // The receipt shows what the cashier entered (tax-inclusive),
+              // not the net-of-VAT amounts sent to the server.
+              additional_charges: getAdditionalCharges(),
+              additional_charge_items: chargeItems,
               tax_total: sale.tax_total,
               round_off: sale.round_off,
               total: roundedTotal,
@@ -3462,7 +3488,7 @@ export default function POSPage() {
                               }`}
                               aria-label="Discount as amount"
                             >
-                              ₹
+                              {currencyMark()}
                             </button>
                             <button
                               type="button"
@@ -3577,7 +3603,7 @@ export default function POSPage() {
                           min={0}
                           step={isCashLoyalty(loyaltySettings) ? 0.01 : 1}
                           max={loyaltyAvailable(loyaltySettings, activeTab.selectedParty)}
-                          placeholder={isCashLoyalty(loyaltySettings) ? 'Redeem ₹' : 'Redeem pts'}
+                          placeholder={isCashLoyalty(loyaltySettings) ? `Redeem ${currencyMark()}` : 'Redeem pts'}
                           className="h-7 text-xs"
                           value={loyaltyPointsToRedeem || ''}
                           onChange={(e) => applyPosLoyaltyChange(parseLoyaltyRedeemInput(loyaltySettings, e.target.value))}

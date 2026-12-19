@@ -1,4 +1,5 @@
 import type { FieldErrors } from '@/lib/form-errors'
+import { getActiveTax } from '@/lib/tax'
 
 export interface PartyFormValues {
   name: string
@@ -9,6 +10,8 @@ export interface PartyFormValues {
   opening_balance: number
   credit_limit: number
   gstin: string
+  /** VAT registration number (GCC TRN); used when the business is on VAT. */
+  trn?: string
   address: string
   city: string
   state: string
@@ -27,6 +30,7 @@ export const EMPTY_PARTY_FORM: PartyFormValues = {
   opening_balance: 0,
   credit_limit: 0,
   gstin: '',
+  trn: '',
   address: '',
   city: '',
   state: '',
@@ -46,15 +50,27 @@ function normalizeDigits(value: string): string {
   return value.replace(/[\s-]/g, '')
 }
 
-function isValidPhone(phone: string): boolean {
+function isValidPhone(phone: string, international: boolean): boolean {
   const normalized = normalizeDigits(phone)
   if (!normalized) return true
+  // GCC (VAT) businesses: any international number, e.g. 0501234567 / +971501234567.
+  if (international) return /^\+?\d{7,15}$/.test(normalized)
   if (/^(\+91|91)?[6-9]\d{9}$/.test(normalized)) return true
   return /^[6-9]\d{9}$/.test(normalized)
 }
 
+// VAT registration number formats per GCC country (mirrors backend/tax).
+const VAT_NUMBER_RE: Record<string, RegExp> = {
+  AE: /^100\d{12}$/,
+  SA: /^3\d{13}3$/,
+  OM: /^OM\d{10}$/,
+  BH: /^\d{15}$/,
+}
+
 export function validatePartyForm(values: PartyFormValues): FieldErrors {
   const errors: FieldErrors = {}
+  const tax = getActiveTax()
+  const isVat = tax.regime === 'vat'
   const name = values.name.trim()
 
   if (!name) {
@@ -71,16 +87,22 @@ export function validatePartyForm(values: PartyFormValues): FieldErrors {
     errors.party_type = 'Party type must be Customer or Vendor'
   }
 
-  if (values.phone.trim() && !isValidPhone(values.phone)) {
-    errors.phone = 'Enter a valid 10-digit mobile number'
+  if (values.phone.trim() && !isValidPhone(values.phone, isVat)) {
+    errors.phone = isVat ? 'Enter a valid phone number' : 'Enter a valid 10-digit mobile number'
   }
 
   if (values.email.trim() && !EMAIL_RE.test(values.email.trim())) {
     errors.email = 'Enter a valid email address'
   }
 
+  const trn = (values.trn ?? '').replace(/\s/g, '').toUpperCase()
+  const trnRe = VAT_NUMBER_RE[tax.country]
+  if (isVat && trn && trnRe && !trnRe.test(trn)) {
+    errors.trn = `Enter a valid ${tax.numberLabel}`
+  }
+
   const gstin = values.gstin.trim().toUpperCase()
-  if (gstin && !GSTIN_RE.test(gstin)) {
+  if (!isVat && gstin && !GSTIN_RE.test(gstin)) {
     errors.gstin = 'Enter a valid 15-character GSTIN'
   }
 
@@ -95,7 +117,7 @@ export function validatePartyForm(values: PartyFormValues): FieldErrors {
   }
 
   const pincode = values.pincode.trim()
-  if (pincode && !PINCODE_RE.test(pincode)) {
+  if (!isVat && pincode && !PINCODE_RE.test(pincode)) {
     errors.pincode = 'Enter a valid 6-digit pincode'
   }
 

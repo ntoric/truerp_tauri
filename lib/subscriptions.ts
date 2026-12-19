@@ -132,6 +132,16 @@ export interface SubscriptionOverview {
   complimentary_value: number
   outstanding: number
   collected_this_month: number
+  /** Money totals per currency (INR first). The scalar fields above are INR only. */
+  by_currency?: SubscriptionCurrencyTotals[]
+}
+
+export interface SubscriptionCurrencyTotals {
+  currency: string
+  mrr: number
+  complimentary_value: number
+  outstanding: number
+  collected_this_month: number
 }
 
 export interface PaymentPayload {
@@ -245,16 +255,63 @@ export const getMyPlanHistory = () =>
 
 // ---- Formatting ----
 
+/** Currencies a plan can be priced in (mirrors the backend list). INR is the default. */
+export const SUBSCRIPTION_CURRENCIES: { code: string; name: string }[] = [
+  { code: 'INR', name: 'Indian Rupee' },
+  { code: 'AED', name: 'UAE Dirham' },
+  { code: 'SAR', name: 'Saudi Riyal' },
+  { code: 'OMR', name: 'Omani Rial' },
+  { code: 'BHD', name: 'Bahraini Dinar' },
+  { code: 'QAR', name: 'Qatari Riyal' },
+  { code: 'KWD', name: 'Kuwaiti Dinar' },
+  { code: 'USD', name: 'US Dollar' },
+  { code: 'EUR', name: 'Euro' },
+  { code: 'GBP', name: 'British Pound' },
+]
+
+/** Minor-unit digits: 3 for OMR, BHD and KWD, else 2. */
+export function currencyDigits(currency: string): number {
+  return ['OMR', 'BHD', 'KWD'].includes((currency || '').toUpperCase()) ? 3 : 2
+}
+
 export function formatMoney(amount: number, currency = 'INR'): string {
+  const code = (currency || 'INR').toUpperCase()
   try {
-    return new Intl.NumberFormat('en-IN', {
+    // INR keeps Indian grouping (₹1,23,456); other currencies use
+    // international grouping (AED 123,456.00).
+    return new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
       style: 'currency',
-      currency: currency || 'INR',
-      maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+      currency: code,
+      maximumFractionDigits: Number.isInteger(amount) ? 0 : currencyDigits(code),
     }).format(amount)
   } catch {
-    return `${currency} ${amount.toFixed(2)}`
+    return `${code} ${amount.toFixed(currencyDigits(code))}`
   }
+}
+
+/**
+ * Overview money field across currencies, e.g. "₹45,000 · AED 1,200".
+ * Falls back to the INR scalar for older API responses.
+ */
+export function formatOverviewMoney(
+  overview: SubscriptionOverview,
+  key: 'mrr' | 'complimentary_value' | 'outstanding' | 'collected_this_month'
+): string {
+  const rows = overview.by_currency ?? []
+  if (rows.length === 0) return formatMoney(overview[key])
+  const nonZero = rows.filter((r) => Math.abs(r[key]) > 0.0005)
+  const shown = nonZero.length > 0 ? nonZero : rows.slice(0, 1)
+  return shown.map((r) => formatMoney(r[key], r.currency)).join(' · ')
+}
+
+/** Whether any overview money field is non-zero across currencies. */
+export function overviewHasAmount(
+  overview: SubscriptionOverview,
+  key: 'mrr' | 'complimentary_value' | 'outstanding' | 'collected_this_month'
+): boolean {
+  const rows = overview.by_currency ?? []
+  if (rows.length === 0) return overview[key] > 0
+  return rows.some((r) => r[key] > 0.0005)
 }
 
 /** Format a YYYY-MM-DD calendar date without a timezone shift. */
@@ -331,6 +388,8 @@ export interface BillingSettings {
   tax_rate: number
   tax_label: string
   sac_code: string
+  /** Letter of Undertaking ARN for zero-rated exports (foreign-currency plans). */
+  lut_number: string
   invoice_title: string
   show_amount_in_words: boolean
   show_payment_history: boolean

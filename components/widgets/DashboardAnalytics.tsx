@@ -36,6 +36,7 @@ import { useColorTheme } from '@/hooks/useColorTheme'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatCurrency } from '@/lib/utils'
+import { currencyPrefix, formatCompactMoney } from '@/lib/tax'
 
 export type Granularity = 'daily' | 'weekly' | 'monthly' | 'yearly'
 
@@ -105,13 +106,7 @@ interface AnalyticsData {
 
 const EMPTY: AnalyticsData = { sales: null, payments: null, outstanding: null, products: null, customers: null, widgets: null }
 
-const compactCurrency = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
-export const fmtCompact = (value: number) => compactCurrency.format(value || 0)
+export const fmtCompact = (value: number) => formatCompactMoney(value || 0)
 
 const STATUS_COLORS: Record<string, string> = {
   paid: '#10b981',
@@ -374,7 +369,7 @@ function AllSettledEmpty() {
       action={
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
           <BadgeCheck className="h-3 w-3" />
-          ₹0 outstanding
+          {currencyPrefix()}0 outstanding
         </span>
       }
     />

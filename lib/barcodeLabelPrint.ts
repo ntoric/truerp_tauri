@@ -14,6 +14,7 @@ import {
   normalizeThermalPrintSize,
   type BarcodeLabelSize,
 } from '@/lib/printSizes'
+import { currencyPrefix, printerCurrencyPrefix, retailPriceLabel } from '@/lib/tax'
 
 export interface BarcodeLabelItem {
   name: string
@@ -46,8 +47,9 @@ function dotsForMm(mm: number): number {
 }
 
 function formatPrice(n: number): string {
-  if (!Number.isFinite(n)) return 'Rs.0.00'
-  return `Rs.${n.toFixed(2)}`
+  // Label printers' fonts cannot draw "₹", so INR prints as "Rs." (as before).
+  if (!Number.isFinite(n)) return `${printerCurrencyPrefix()}0.00`
+  return `${printerCurrencyPrefix()}${n.toFixed(2)}`
 }
 
 /** Word-wrap text into at most `maxLines` lines that fit `maxWidth` (no ellipsis). */
@@ -331,7 +333,7 @@ async function renderLabelCanvas(
   const mrp = item.mrp && item.mrp > 0 ? item.mrp : item.price
   const leftText =
     mrp > 0
-      ? `MRP: ${formatPrice(mrp)}`
+      ? `${retailPriceLabel()}: ${formatPrice(mrp)}`
       : item.sku
         ? `SKU: ${item.sku}`
         : ''
@@ -431,7 +433,7 @@ function buildLabelsHtmlFallback(payload: BarcodeLabelsPayload): string {
       const mrpValue = item.mrp && item.mrp > 0 ? item.mrp : Number(item.price || 0)
       const mrp =
         mrpValue > 0
-          ? `<span class="product-mrp">MRP: ₹${mrpValue.toFixed(2)}</span>`
+          ? `<span class="product-mrp">${retailPriceLabel()}: ${currencyPrefix()}${mrpValue.toFixed(2)}</span>`
           : item.sku
             ? `<span class="product-sku">SKU: ${escapeHtml(item.sku)}</span>`
             : ''
@@ -444,7 +446,7 @@ function buildLabelsHtmlFallback(payload: BarcodeLabelsPayload): string {
   <div class="product-name">${name}</div>
   <div class="price-row">
     ${mrp}
-    <span class="product-price">SP: ₹${Number(item.price || 0).toFixed(2)}</span>
+    <span class="product-price">SP: ${currencyPrefix()}${Number(item.price || 0).toFixed(2)}</span>
   </div>
 </div>`
     })

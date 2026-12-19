@@ -1,5 +1,6 @@
 import { apiFetch } from '@/hooks/useAuth'
 import { downloadBlob } from '@/lib/accountingExport'
+import { currencyPrefix, formatAmount } from '@/lib/tax'
 
 /**
  * Party balance statement ("balance reminder") sent to parties: the previous
@@ -296,8 +297,8 @@ Here is a reminder from {{2}}.
 
 Your balance due for the period {{3}} to {{4}} is as follow:
 
-• *Previous Balance* : ₹{{5}}
-• *Current Balance* : ₹{{6}}
+• *Previous Balance* : ${currencyPrefix()}{{5}}
+• *Current Balance* : ${currencyPrefix()}{{6}}
 
 Please find detailed statement attached.
 
@@ -356,7 +357,7 @@ export function telegramMessageSegments(
 
 /** Formats a balance the way the backend fills the message (Cr suffix for advances). */
 export function statementBalanceText(v: number): string {
-  const abs = Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const abs = formatAmount(Math.abs(v))
   return v < -0.005 ? `${abs} Cr` : abs
 }
 

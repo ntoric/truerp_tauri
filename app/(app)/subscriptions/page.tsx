@@ -30,6 +30,8 @@ import {
   formatMoney,
   formatPlanDate,
   getSubscriptionOverview,
+  formatOverviewMoney,
+  overviewHasAmount,
   listPlans,
   listSubscriptions,
   updatePlan,
@@ -170,10 +172,10 @@ export default function SubscriptionsAdminPage() {
             <Stat
               icon={<TrendingUp />}
               label="Monthly recurring"
-              value={formatMoney(overview.mrr)}
+              value={formatOverviewMoney(overview, 'mrr')}
               hint={
                 overview.complimentary > 0
-                  ? `Excl. ${formatMoney(overview.complimentary_value)}/mo given free`
+                  ? `Excl. ${formatOverviewMoney(overview, 'complimentary_value')}/mo given free`
                   : 'Annual plans counted /12'
               }
               tone="violet"
@@ -188,14 +190,14 @@ export default function SubscriptionsAdminPage() {
             <Stat
               icon={<AlertCircle />}
               label="Outstanding"
-              value={formatMoney(overview.outstanding)}
+              value={formatOverviewMoney(overview, 'outstanding')}
               hint="Unpaid amounts on started cycles"
-              tone={overview.outstanding > 0 ? 'rose' : 'emerald'}
+              tone={overviewHasAmount(overview, 'outstanding') ? 'rose' : 'emerald'}
             />
             <Stat
               icon={<Wallet />}
               label="Collected this month"
-              value={formatMoney(overview.collected_this_month)}
+              value={formatOverviewMoney(overview, 'collected_this_month')}
               hint={`${overview.renewing_in_7_days} renewing in 7 days · ${overview.auto_renew_off} auto-renew off`}
               tone="emerald"
             />

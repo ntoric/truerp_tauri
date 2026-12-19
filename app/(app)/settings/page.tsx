@@ -24,7 +24,7 @@ import LogoAspectRatioPicker from '@/components/LogoAspectRatioPicker'
 import { logoPreviewBoxClass, normalizeLogoAspectRatio, type LogoAspectRatio } from '@/lib/logoAspect'
 import {
   Building2, Save, Loader2, User, Settings as SettingsIcon,
-  FileText, Printer, Bell, HelpCircle, Share2, LogOut, Scale, Trash2, Palette, RefreshCw, MessagesSquare
+  FileText, Printer, Bell, HelpCircle, Share2, LogOut, Scale, Trash2, Palette, RefreshCw, MessagesSquare, Percent
 } from 'lucide-react'
 import { hasDesktopUpdater } from '@/lib/desktopBridge'
 import WeighingScaleSettingsCard from '@/components/WeighingScaleSettingsCard'
@@ -610,18 +610,19 @@ export default function SettingsPage() {
         <Tabs
           value={activeTab}
           onValueChange={(v) => {
-            // Messaging has its own page; the tab is a shortcut to it.
+            // Messaging and Tax have their own pages; the tabs are shortcuts.
             if (v === 'messaging') router.push('/settings/messaging')
+            else if (v === 'tax') router.push('/settings/tax')
             else setActiveTab(v)
           }}
         >
           <TabsList
             className={`grid h-auto w-full grid-cols-4 ${
               [
-                'lg:grid-cols-8',
                 'lg:grid-cols-9',
                 'lg:grid-cols-10',
                 'lg:grid-cols-11',
+                'lg:grid-cols-12',
               ][
                 (remindersEnabled ? 1 : 0) +
                   (caShareEnabled ? 1 : 0) +
@@ -644,6 +645,10 @@ export default function SettingsPage() {
             <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="invoice" className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
               <span className="hidden lg:inline">Invoice</span>
+            </TabsTrigger></Allow>
+            <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="tax" className="flex items-center gap-2">
+              <Percent className="h-4 w-4" />
+              <span className="hidden lg:inline">Tax</span>
             </TabsTrigger></Allow>
             <Allow any={['settings.read', 'settings.update']}><TabsTrigger value="messaging" className="flex items-center gap-2">
               <MessagesSquare className="h-4 w-4" />

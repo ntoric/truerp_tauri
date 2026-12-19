@@ -2,6 +2,7 @@ import { thermalWidthMM, type ThermalPrintSize } from '@/lib/printSizes'
 import { formatQty } from '@/lib/numbers'
 import { formatPaymentSplitsLabel, type PaymentSplit } from '@/lib/paymentSplits'
 import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/additionalCharges'
+import { chargesTax, getActiveTax } from '@/lib/tax'
 
 export interface POSReceiptBusiness {
   name?: string
@@ -73,7 +74,7 @@ function truncate(text: string, max: number): string {
 }
 
 function money(value: number): string {
-  return (Number(value) || 0).toFixed(2)
+  return (Number(value) || 0).toFixed(getActiveTax().decimals)
 }
 
 function labelValue(label: string, value: string, cols: number): string {
@@ -128,11 +129,17 @@ export function buildPOSReceiptContent(
   for (const line of wrapText(addressParts.join(', '), cols)) {
     lines.push(line)
   }
-  if (business.gstin?.trim()) lines.push(truncate(`GSTIN: ${business.gstin.trim()}`, cols))
+  const tax = getActiveTax()
+  if (tax.regime === 'vat') {
+    if (tax.vatNumber) lines.push(truncate(`${tax.numberLabel}: ${tax.vatNumber}`, cols))
+  } else if (business.gstin?.trim()) {
+    lines.push(truncate(`GSTIN: ${business.gstin.trim()}`, cols))
+  }
   if (business.phone?.trim()) lines.push(truncate(`Ph: ${business.phone.trim()}`, cols))
 
   lines.push(strong)
-  lines.push('BILL OF SUPPLY')
+  // Receipts that charge GST/VAT are tax invoices; tax-free ones stay bills of supply.
+  lines.push(chargesTax(tax) ? 'TAX INVOICE' : 'BILL OF SUPPLY')
   lines.push(labelValue('Invoice', sale.invoice_number, cols))
   const date = sale.date ? new Date(sale.date) : new Date()
   const dateLabel = Number.isNaN(date.getTime())
@@ -166,12 +173,12 @@ export function buildPOSReceiptContent(
     lines.push(labelValue(truncate(charge.label, Math.max(8, cols - 10)), money(charge.amount), cols))
   }
   if ((sale.tax_total || 0) > 0) {
-    lines.push(labelValue('GST', money(sale.tax_total || 0), cols))
+    lines.push(labelValue(tax.regime === 'vat' ? tax.label : 'GST', money(sale.tax_total || 0), cols))
   }
   if (sale.round_off) {
     lines.push(labelValue('Round Off', money(sale.round_off), cols))
   }
-  lines.push(labelValue('TOTAL', money(sale.total), cols))
+  lines.push(labelValue(tax.regime === 'vat' ? `TOTAL ${tax.currency}` : 'TOTAL', money(sale.total), cols))
   const paymentLabel = formatPaymentSplitsLabel(sale.payment_splits, sale.payment_mode)
   if (paymentLabel) {
     lines.push(labelValue('Payment', paymentLabel, cols))

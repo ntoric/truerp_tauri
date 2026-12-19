@@ -21,6 +21,7 @@ import { cn, formatCurrency, asArray } from '@/lib/utils'
 import { pickDefaultCategoryName } from '@/lib/defaultCategories'
 import { isDefaultVendorName, pickDefaultVendor, DEFAULT_VENDOR_NAME } from '@/lib/defaultVendor'
 import { exclusiveUnitPrice, limitDecimalInput, parseItemNumber, parseMoney, productPurchaseUnitPrice, productTaxRate, isProductGstEnabled } from '@/lib/numbers'
+import { chargesTax } from '@/lib/tax'
 import BarcodeScannerInput, { type BarcodeScannerInputHandle } from '@/components/ui/BarcodeScannerInput'
 import CreateProductDialog, { type CreatedProduct } from '@/components/CreateProductDialog'
 import BulkCreateProductsDialog from '@/components/BulkCreateProductsDialog'
@@ -81,6 +82,7 @@ interface Product {
   mrp: number
   tax_rate: number
   gst_enabled?: boolean
+  tax_category?: string
   unit: string
   stock_qty: number
   category: string
@@ -120,6 +122,7 @@ interface PurchaseBillItem {
   unit_price: number
   discount: number
   tax_rate: number
+  tax_category?: string
   mrp: number
   sale_price: number
   unit: string
@@ -194,7 +197,12 @@ export default function CreatePurchaseInvoicePage() {
   const [terms, setTerms] = useState('')
   const [chargeItems, setChargeItems] = useState<AdditionalChargeItem[]>([])
   const [invoiceDiscount, setInvoiceDiscount] = useState(0)
-  const [taxExempt, setTaxExempt] = useState(true)
+  // Tax-free stores keep the historical default (exempt). GST/VAT stores
+  // record input tax on purchases by default.
+  const [taxExempt, setTaxExempt] = useState(() => !chargesTax())
+  // Reverse charge: the supplier charged no tax; the business self-accounts
+  // for it (imported services, GST RCM). Rates are kept, tax is not added.
+  const [reverseCharge, setReverseCharge] = useState(false)
   const [autoRoundOff, setAutoRoundOff] = useState(true)
   const [paymentSplits, setPaymentSplits] = useState<{ mode: string; amount: number; bank_account_id: string | null }[]>([
     { mode: 'cash', amount: 0, bank_account_id: null },
@@ -541,6 +549,7 @@ export default function CreatePurchaseInvoicePage() {
           parseItemNumber(bill.tax_total) === 0
         const loadedTaxExempt = Boolean(bill.tax_exempt) || allLinesZeroTax
         setTaxExempt(loadedTaxExempt)
+        setReverseCharge(Boolean(bill.reverse_charge))
         preExemptTaxRatesRef.current = null
         formHydratedRef.current = true
         suppressAutosaveRef.current = true
@@ -633,7 +642,7 @@ export default function CreatePurchaseInvoicePage() {
     }
   }
 
-  const calcItemTotals = (item: PurchaseBillItem, exempt = taxExempt): PurchaseBillItem => {
+  const calcItemTotals = (item: PurchaseBillItem, exempt = taxExempt, rc = reverseCharge): PurchaseBillItem => {
     const qty = parseItemNumber(item.quantity)
     const price = parseItemNumber(item.unit_price)
     const disc = isDiscountEnabled ? parseItemNumber(item.discount) : 0
@@ -642,7 +651,8 @@ export default function CreatePurchaseInvoicePage() {
     const itemTotal = qty * price
     const itemDiscount = itemTotal * (disc / 100)
     const taxable = itemTotal - itemDiscount
-    const itemTax = taxable * (tax / 100)
+    // Under reverse charge the rate is recorded but no tax is payable to the supplier.
+    const itemTax = rc ? 0 : taxable * (tax / 100)
     return {
       ...item,
       quantity: qty,
@@ -1147,6 +1157,7 @@ export default function CreatePurchaseInvoicePage() {
         newItems[index].description = product.name
         newItems[index].unit_price = productPurchaseUnitPrice(product)
         newItems[index].tax_rate = taxExempt ? 0 : productTaxRate(product)
+        newItems[index].tax_category = product.tax_category || ''
         newItems[index].mrp = parseItemNumber(product.mrp)
         newItems[index].sale_price = parseItemNumber(product.sale_price)
         newItems[index].unit = product.unit
@@ -1437,6 +1448,7 @@ export default function CreatePurchaseInvoicePage() {
       unit_price: parseMoney(item.unit_price),
       discount: isDiscountEnabled ? parseItemNumber(item.discount) : 0,
       tax_rate: taxExempt ? 0 : parseItemNumber(item.tax_rate),
+      tax_category: item.tax_category || undefined,
       mrp: parseMoney(item.mrp),
       sale_price: parseMoney(item.sale_price),
       hsn_code: item.hsn_code,
@@ -1499,6 +1511,7 @@ export default function CreatePurchaseInvoicePage() {
         terms,
         signature,
         tax_exempt: taxExempt,
+        reverse_charge: reverseCharge,
         invoice_discount: isDiscountEnabled ? parseMoney(invoiceDiscount) : 0,
         additional_charges: parseMoney(additionalCharges),
         additional_charge_items: sanitizeAdditionalChargeItems(chargeItems),
@@ -1571,6 +1584,7 @@ export default function CreatePurchaseInvoicePage() {
           terms,
           signature,
           tax_exempt: taxExempt,
+          reverse_charge: reverseCharge,
           invoice_discount: isDiscountEnabled ? parseMoney(invoiceDiscount) : 0,
           additional_charges: parseMoney(additionalCharges),
           additional_charge_items: sanitizeAdditionalChargeItems(chargeItems),
@@ -1963,6 +1977,27 @@ export default function CreatePurchaseInvoicePage() {
                   </span>
                 </div>
               </div>
+              {chargesTax() && (
+                <div className="min-w-0 space-y-2 sm:col-span-2 xl:col-span-4">
+                  <Label htmlFor="reverse_charge">Reverse charge</Label>
+                  <div className="flex min-h-8 items-center gap-3">
+                    <Switch
+                      id="reverse_charge"
+                      checked={reverseCharge}
+                      onCheckedChange={(on) => {
+                        setReverseCharge(on)
+                        setItems((prev) => prev.map((item) => calcItemTotals(item, taxExempt, on)))
+                      }}
+                      className="shrink-0"
+                    />
+                    <span className="min-w-0 text-sm leading-snug text-gray-600">
+                      {reverseCharge
+                        ? 'Supplier charged no tax. You account for it on your return.'
+                        : 'Supplier charged tax on this bill'}
+                    </span>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 

@@ -36,6 +36,7 @@ import { useFormErrors } from '@/hooks/useFormErrors'
 import { Plus, Search, Phone, ArrowUp, ArrowDown, Trash2, Edit, MoreVertical, Download, BarChart3, ChevronUp, ChevronDown, FileText, Send, UserCheck, UserX } from 'lucide-react'
 import { accountingExportDateStamp, downloadBlob, downloadCsv } from '@/lib/accountingExport'
 import { notifyError, notifySuccess } from '@/lib/notify'
+import { useTax } from '@/hooks/useTax'
 import { DEFAULT_PAGE_SIZE } from '@/hooks/usePagination'
 import PaginationControls from '@/components/ui/pagination-controls'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -63,6 +64,7 @@ interface Party {
   city: string
   state: string
   gstin: string
+  trn?: string
   address: string
   pincode: string
   credit_limit: number
@@ -108,6 +110,8 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
   const [categoryFilter, setCategoryFilter] = useState('')
   const [balanceFilterState, setBalanceFilter] = useState('all')
   const { user } = useAuth()
+  const { tax } = useTax()
+  const isVat = tax.regime === 'vat'
   const canSeeBalances = can(user, 'parties.balances')
   // The filter would reveal who owes what, so it goes away with the balances.
   const balanceFilter = canSeeBalances ? balanceFilterState : 'all'
@@ -446,6 +450,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         gstin: formData.gstin.trim().toUpperCase(),
+        trn: (formData.trn ?? '').replace(/\s/g, '').toUpperCase(),
         pan: formData.pan.trim().toUpperCase(),
         tan: formData.tan.trim().toUpperCase(),
         pincode: formData.pincode.trim(),
@@ -481,6 +486,7 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
       opening_balance: party.opening_balance,
       credit_limit: party.credit_limit,
       gstin: party.gstin,
+      trn: party.trn ?? '',
       address: party.address,
       city: party.city,
       state: party.state,
@@ -710,17 +716,31 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                     <FieldError message={fieldErrors.credit_limit} />
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="gstin">GSTIN</Label>
-                  <Input
-                    id="gstin"
-                    value={formData.gstin}
-                    onChange={(e) => updateFormField('gstin', e.target.value.toUpperCase())}
-                    className={cn(fieldErrors.gstin && 'border-red-500')}
-                    placeholder="15-character GSTIN"
-                  />
-                  <FieldError message={fieldErrors.gstin} />
-                </div>
+                {isVat ? (
+                  <div className="space-y-1">
+                    <Label htmlFor="trn">{tax.numberLabel}</Label>
+                    <Input
+                      id="trn"
+                      value={formData.trn ?? ''}
+                      onChange={(e) => updateFormField('trn', e.target.value.toUpperCase())}
+                      className={cn(fieldErrors.trn && 'border-red-500')}
+                      placeholder={`${tax.numberLabel} (for B2B tax invoices)`}
+                    />
+                    <FieldError message={fieldErrors.trn} />
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <Label htmlFor="gstin">GSTIN</Label>
+                    <Input
+                      id="gstin"
+                      value={formData.gstin}
+                      onChange={(e) => updateFormField('gstin', e.target.value.toUpperCase())}
+                      className={cn(fieldErrors.gstin && 'border-red-500')}
+                      placeholder="15-character GSTIN"
+                    />
+                    <FieldError message={fieldErrors.gstin} />
+                  </div>
+                )}
                 <div>
                   <Label htmlFor="address">Address</Label>
                   <Input id="address" value={formData.address} onChange={(e) => updateFormField('address', e.target.value)} />
@@ -739,9 +759,11 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                     <Input
                       id="pincode"
                       value={formData.pincode}
-                      onChange={(e) => updateFormField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(e) =>
+                        updateFormField('pincode', isVat ? e.target.value.slice(0, 20) : e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
                       className={cn(fieldErrors.pincode && 'border-red-500')}
-                      placeholder="6-digit pincode"
+                      placeholder={isVat ? 'P.O. Box' : '6-digit pincode'}
                     />
                     <FieldError message={fieldErrors.pincode} />
                   </div>
@@ -832,8 +854,17 @@ export default function PartyDirectory({ partyType }: { partyType?: PartyDirecto
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="edit_gstin">GSTIN</Label>
-                  <Input id="edit_gstin" value={formData.gstin} onChange={e => setFormData({ ...formData, gstin: e.target.value })} />
+                  {isVat ? (
+                    <>
+                      <Label htmlFor="edit_trn">{tax.numberLabel}</Label>
+                      <Input id="edit_trn" value={formData.trn ?? ''} onChange={e => setFormData({ ...formData, trn: e.target.value.toUpperCase() })} />
+                    </>
+                  ) : (
+                    <>
+                      <Label htmlFor="edit_gstin">GSTIN</Label>
+                      <Input id="edit_gstin" value={formData.gstin} onChange={e => setFormData({ ...formData, gstin: e.target.value })} />
+                    </>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="edit_address">Address</Label>

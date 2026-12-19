@@ -20,6 +20,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { cn, formatCurrency } from '@/lib/utils'
 import { limitDecimalInput, formatQty, parseItemNumber, parseMoney, productSaleUnitPrice, productTaxRate, isProductGstEnabled } from '@/lib/numbers'
+import { computeDocumentTax, computeLineTax, formatTaxMoney, currencyMark } from '@/lib/tax'
+import { useTax } from '@/hooks/useTax'
 import { Plus, Trash2, Loader2, Save, Search, X, Edit2, Package, FileText, Gift, Scale, Printer, Copy, ChevronRight, Tag } from 'lucide-react'
 import BarcodeScannerInput from '@/components/ui/BarcodeScannerInput'
 import { ProductCombobox } from '@/components/ui/ProductCombobox'
@@ -116,6 +118,7 @@ interface Product {
   purchase_price: number
   tax_rate: number
   gst_enabled?: boolean
+  tax_category?: string
   unit: string
   stock_qty: number
   category: string
@@ -135,6 +138,10 @@ interface InvoiceItem {
   cgst: number
   sgst: number
   igst: number
+  /** Line tax excluding cess (CGST+SGST+IGST, or VAT). */
+  tax_amount?: number
+  /** VAT category (standard | zero_rated | exempt | out_of_scope). */
+  tax_category?: string
   total: number
   sale_price_with_tax: boolean
   batch_no: string
@@ -208,6 +215,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   // when it exceeds the max-discount limit set after it was created.
   const [storedInvoiceDiscount, setStoredInvoiceDiscount] = useState(0)
   const { settings: saleDiscount, isDiscountEnabled } = useDiscount()
+  const { tax } = useTax()
   const [autoDiscountApplied, setAutoDiscountApplied] = useState(false)
   const [autoDiscountValue, setAutoDiscountValue] = useState('')
   // Scheduled promotions offered while billing; the biller applies them.
@@ -523,6 +531,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       unit_price: batchSaleUnitPrice(product, modalBatchStock(product.id)),
       discount: 0,
       tax_rate: productTaxRate(product),
+      tax_category: product.tax_category || '',
       unit: product.unit,
       cgst: 0,
       sgst: 0,
@@ -555,28 +564,29 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     return productSaleUnitPrice(product)
   }
 
+  // Line tax follows the business's regime (lib/tax): tax-free by default,
+  // GST (CGST+SGST / IGST) or VAT by category. The server recomputes it.
   const applyTaxToInvoiceItem = (item: InvoiceItem, interState: boolean): InvoiceItem => {
     const qty = parseItemNumber(item.quantity)
     const price = parseMoney(item.unit_price)
     const disc = parseItemNumber(item.discount)
-    // Billing is tax-free: the line tax rate is ignored.
-    const tax = 0
-    const itemTotal = qty * price
-    const itemDiscount = itemTotal * (disc / 100)
-    const taxable = itemTotal - itemDiscount
-    const itemTax = taxable * (tax / 100)
-    const next = { ...item, quantity: qty, unit_price: price, discount: disc, tax_rate: tax }
-    if (interState) {
-      next.igst = itemTax
-      next.cgst = 0
-      next.sgst = 0
-    } else {
-      next.cgst = itemTax / 2
-      next.sgst = itemTax / 2
-      next.igst = 0
+    const line = computeLineTax(
+      { quantity: qty, unit_price: price, discount: disc, tax_rate: parseItemNumber(item.tax_rate), tax_category: item.tax_category },
+      interState
+    )
+    return {
+      ...item,
+      quantity: qty,
+      unit_price: price,
+      discount: disc,
+      tax_rate: line.tax_rate,
+      tax_category: line.tax_category || item.tax_category,
+      tax_amount: line.tax_amount,
+      cgst: line.cgst,
+      sgst: line.sgst,
+      igst: line.igst,
+      total: line.total,
     }
-    next.total = taxable + next.cgst + next.sgst + next.igst
-    return next
   }
 
   const loadProductBatches = (productId: string, force = false): Promise<ProductBatchStock[]> => {
@@ -1035,6 +1045,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
         newItems[index].description = product.name
         newItems[index].unit_price = productSaleUnitPrice(product)
         newItems[index].tax_rate = productTaxRate(product)
+        newItems[index].tax_category = product.tax_category || ''
         newItems[index].unit = product.unit
         newItems[index].sale_price_with_tax = isProductGstEnabled(product) ? (product.sale_price_with_tax ?? false) : false
       }
@@ -1059,33 +1070,8 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       }
     }
 
-    // Recalculate totals - always tax on top of unit_price
-    const qty = parseItemNumber(newItems[index].quantity)
-    const price = parseMoney(newItems[index].unit_price)
-    const disc = parseItemNumber(newItems[index].discount)
-    // Billing is tax-free: the line tax rate is ignored.
-    const tax = 0
-
-    const itemTotal = qty * price
-    const itemDiscount = itemTotal * (disc / 100)
-    const taxable = itemTotal - itemDiscount
-    const itemTax = taxable * (tax / 100)
-
-    newItems[index].quantity = qty
-    newItems[index].unit_price = price
-    newItems[index].discount = disc
-    newItems[index].tax_rate = tax
-
-    if (isInterState) {
-      newItems[index].igst = itemTax
-      newItems[index].cgst = 0
-      newItems[index].sgst = 0
-    } else {
-      newItems[index].cgst = itemTax / 2
-      newItems[index].sgst = itemTax / 2
-      newItems[index].igst = 0
-    }
-    newItems[index].total = taxable + newItems[index].cgst + newItems[index].sgst + newItems[index].igst
+    // Recalculate the line (tax on top of unit_price) under the active regime.
+    newItems[index] = applyTaxToInvoiceItem(newItems[index], isInterState)
 
     setItems(newItems)
   }
@@ -1254,7 +1240,10 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   const cgstTotal = items.reduce((sum, item) => sum + item.cgst, 0)
   const sgstTotal = items.reduce((sum, item) => sum + item.sgst, 0)
   const igstTotal = items.reduce((sum, item) => sum + item.igst, 0)
-  const taxTotal = cgstTotal + sgstTotal + igstTotal
+  const isVat = tax.regime === 'vat'
+  const taxTotal = isVat
+    ? items.reduce((sum, item) => sum + (item.tax_amount || 0), 0)
+    : cgstTotal + sgstTotal + igstTotal
   const additionalCharges = sumAdditionalChargeItems(chargeItems)
 
   const discountModeAuto = isDiscountEnabled && saleDiscount?.mode === 'auto'
@@ -1346,7 +1335,24 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     return value > autoDiscountCap ? String(autoDiscountCap) : next
   }
 
-  const preLoyaltyTotal = saleDiscountBase - effectiveInvoiceDiscount
+  // VAT taxes the discounted consideration and standard-rates charges, so
+  // its document total is recomputed with the final invoice discount (the
+  // server does the same). GST / tax-free keep the historical arithmetic.
+  const vatDoc = isVat
+    ? computeDocumentTax(
+        items.map((item) => ({
+          quantity: parseItemNumber(item.quantity),
+          unit_price: parseMoney(item.unit_price),
+          discount: isDiscountEnabled ? parseItemNumber(item.discount) : 0,
+          tax_rate: parseItemNumber(item.tax_rate),
+          tax_category: item.tax_category,
+        })),
+        false,
+        effectiveInvoiceDiscount,
+        additionalCharges
+      )
+    : null
+  const preLoyaltyTotal = vatDoc ? vatDoc.grandTotal : saleDiscountBase - effectiveInvoiceDiscount
   const loyaltyIsCash = isCashLoyalty(loyaltySettings)
   // Excluded customers neither earn nor redeem: treat loyalty as off for them.
   const partyLoyaltyExcluded = !!selectedParty?.loyalty_excluded
@@ -1374,7 +1380,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
 
   let totalBeforeRound = preLoyaltyTotal - loyaltyDiscount
   let roundOff = 0
-  if (autoRoundOff) {
+  // GCC invoices carry exact fils/baisa, so VAT documents are never rounded
+  // to whole units (matches the server).
+  if (autoRoundOff && !isVat) {
     const rounded = Math.round(totalBeforeRound)
     roundOff = rounded - totalBeforeRound
     totalBeforeRound = rounded
@@ -1496,7 +1504,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     if (delta === 0) return
 
     let payableAfter = preLoyaltyTotal - nextDiscount
-    if (autoRoundOff) {
+    if (autoRoundOff && !isVat) {
       payableAfter = Math.round(payableAfter)
     }
 
@@ -1536,6 +1544,8 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
             unit_price: item.unit_price || 0,
             discount: item.discount || 0,
             tax_rate: item.tax_rate ?? 0,
+            tax_category: item.tax_category || '',
+            tax_amount: item.tax_amount || 0,
             unit: item.unit || 'PCS',
             cgst: item.cgst || 0,
             sgst: item.sgst || 0,
@@ -1708,6 +1718,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
             unit_price: parseMoney(item.unit_price),
             discount: isDiscountEnabled ? parseItemNumber(item.discount) : 0,
             tax_rate: parseItemNumber(item.tax_rate),
+            tax_category: item.tax_category || undefined,
             unit: item.unit,
             batch_no: item.batch_no || '',
             exp_date: item.exp_date || null,
@@ -1858,6 +1869,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
             unit_price: parseMoney(item.unit_price),
             discount: isDiscountEnabled ? parseItemNumber(item.discount) : 0,
             tax_rate: parseItemNumber(item.tax_rate),
+            tax_category: item.tax_category || undefined,
             unit: item.unit,
             batch_no: item.batch_no || '',
             exp_date: item.exp_date || null,
@@ -2840,7 +2852,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                         min={0}
                         step={loyaltyIsCash ? 0.01 : 1}
                         max={loyaltyBalance}
-                        placeholder={loyaltyIsCash ? 'Cashback to redeem (₹)' : 'Points to redeem'}
+                        placeholder={loyaltyIsCash ? `Cashback to redeem (${currencyMark()})` : 'Points to redeem'}
                         value={loyaltyPointsToRedeem || ''}
                         onChange={(e) =>
                           applyLoyaltyRedemptionChange(parseLoyaltyRedeemInput(loyaltySettings, e.target.value))
@@ -2862,7 +2874,18 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                     )}
                   </div>
                 )}
-                {isInterState ? (
+                {vatDoc ? (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Total excl. {tax.label}</span>
+                      <span className="font-medium">{formatTaxMoney(vatDoc.taxableTotal + additionalCharges)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">{tax.label} ({tax.standardRate}%)</span>
+                      <span className="font-medium">{formatTaxMoney(vatDoc.taxTotal)}</span>
+                    </div>
+                  </>
+                ) : isInterState ? (
                   igstTotal > 0 && (
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">IGST</span>
@@ -2894,7 +2917,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                 <div className="border-t pt-3">
                   <div className="flex justify-between text-lg font-bold">
                     <span>Total Amount</span>
-                    <span>{formatCurrency(totalAmount)}</span>
+                    <span>{isVat ? formatTaxMoney(totalAmount) : formatCurrency(totalAmount)}</span>
                   </div>
                 </div>
               </CardContent>

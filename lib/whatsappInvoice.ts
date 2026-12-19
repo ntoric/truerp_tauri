@@ -1,4 +1,5 @@
 import { apiFetch } from "@/hooks/useAuth";
+import { currencyMark } from '@/lib/tax'
 
 /** Per-store WhatsApp invoice message settings (Meta WhatsApp Cloud API, Fast2SMS or Twilio) + API helpers. */
 
@@ -176,7 +177,7 @@ Thank you for shopping with {{7}}!
 Purchase Summary.
 -----------------------
 - Invoice: {{1}}
-- Amount: ₹ {{2}}
+- Amount: ${currencyMark()} {{2}}
 - Date: {{3}}
 -----------------------
 - Points credited : {{4}}
@@ -195,7 +196,7 @@ Thank you for shopping with {{4}}!
 Purchase Summary.
 -----------------------
 - Invoice: {{1}}
-- Amount: ₹ {{2}}
+- Amount: ${currencyMark()} {{2}}
 - Date: {{3}}
 -----------------------
 

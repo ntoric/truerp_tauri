@@ -8,6 +8,7 @@ import { AppearanceProvider } from '@/hooks/useAppearance'
 import { StoreProvider } from '@/hooks/useStore'
 import { PageFeaturesProvider } from '@/hooks/usePageFeatures'
 import { DiscountProvider } from '@/hooks/useDiscount'
+import { TaxProvider } from '@/hooks/useTax'
 import { OfflineSyncProvider } from '@/hooks/useOfflineSync'
 import { Toaster } from '@/components/ui/toaster'
 import ExportProgressOverlay from '@/components/ExportProgressOverlay'
@@ -49,11 +50,13 @@ export function Providers({ children }: { children: ReactNode }) {
         <StoreProvider>
           <PageFeaturesProvider>
             <DiscountProvider>
+            <TaxProvider>
             <OfflineSyncProvider>
               {children}
               <Toaster />
               <ExportProgressOverlay />
             </OfflineSyncProvider>
+            </TaxProvider>
             </DiscountProvider>
           </PageFeaturesProvider>
         </StoreProvider>

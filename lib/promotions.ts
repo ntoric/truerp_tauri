@@ -1,5 +1,6 @@
 import { apiFetch } from '@/hooks/useAuth'
 import { parseMoney, roundMoney } from '@/lib/numbers'
+import { currencyPrefix } from '@/lib/tax'
 
 // Scheduled promotional discounts (GET /api/v1/promotions). Billing screens
 // never apply them on their own: they list the promotions live for the bill
@@ -179,7 +180,7 @@ export function computeInvoicePromotion(p: Promotion, billAmount: number): numbe
 }
 
 /** Short label of what the promotion gives, e.g. "10% off", "₹5 off / unit", "₹49 / unit". */
-export function describePromotionOffer(p: Promotion, currency = '₹'): string {
+export function describePromotionOffer(p: Promotion, currency = currencyPrefix()): string {
   const v = p.discount_value
   let text: string
   if (p.discount_type === 'percent') text = `${v}% off`

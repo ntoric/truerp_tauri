@@ -41,6 +41,7 @@ import {
 } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import BrandLoader from '@/components/BrandLoader'
+import { currencyMark, currencyPrefix } from '@/lib/tax'
 
 const PAGE_SIZE = 25
 
@@ -463,7 +464,7 @@ export default function B2BShopManagerPage() {
                 <Label htmlFor="announcement">Announcement bar</Label>
                 <Input
                   id="announcement"
-                  placeholder="e.g. Free delivery on orders above ₹10,000 this week"
+                  placeholder={`e.g. Free delivery on orders above ${currencyPrefix()}10,000 this week`}
                   value={settings.announcement}
                   onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
                 />
@@ -493,7 +494,7 @@ export default function B2BShopManagerPage() {
             </CardHeader>
             <CardContent className="grid gap-5 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="min-order">Minimum order value (₹)</Label>
+                <Label htmlFor="min-order">Minimum order value ({currencyMark()})</Label>
                 <Input
                   id="min-order"
                   type="number"

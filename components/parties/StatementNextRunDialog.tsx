@@ -30,6 +30,7 @@ import {
   type PartyStatementSchedule,
 } from '@/lib/partyStatement'
 import { Download, Edit, Eye, Loader2, RefreshCw } from 'lucide-react'
+import { currencyMark } from '@/lib/tax'
 
 const STATUS: Record<NextRunStatus, { label: string; className: string }> = {
   will_send: { label: 'Will send', className: 'bg-green-100 text-green-800' },
@@ -333,8 +334,8 @@ export default function StatementNextRunDialog({
                         </th>
                         <th className="px-2 py-2 font-medium">Party</th>
                         <th className="px-2 py-2 font-medium">Send to</th>
-                        <th className="px-2 py-2 text-right font-medium">Previous (₹)</th>
-                        <th className="px-2 py-2 text-right font-medium">Current (₹)</th>
+                        <th className="px-2 py-2 text-right font-medium">Previous ({currencyMark()})</th>
+                        <th className="px-2 py-2 text-right font-medium">Current ({currencyMark()})</th>
                         <th className="px-2 py-2 font-medium">Status</th>
                         <th className="px-2 py-2" />
                       </tr>

@@ -29,6 +29,7 @@ import {
   type ScheduledMessageOptions,
   type ScheduledMessagePreview,
 } from '@/lib/scheduledMessages'
+import { currencyPrefix } from '@/lib/tax'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -478,7 +479,7 @@ export default function ScheduledMessageEditor({
                 onChange={(v) => set('message', v)}
                 placeholders={placeholders.filter((p) => p.key !== 'message')}
                 rows={4}
-                placeholder="e.g. Hi {{first_name}}, a gentle reminder that ₹{{balance}} is due to {{store_name}}. Please pay at your earliest convenience."
+                placeholder={`e.g. Hi {{first_name}}, a gentle reminder that ${currencyPrefix()}{{balance}} is due to {{store_name}}. Please pay at your earliest convenience.`}
               />
               <p className="text-xs text-muted-foreground">
                 Sent as-is on Telegram and SMS, as the email body when no HTML body is set, and through{' '}

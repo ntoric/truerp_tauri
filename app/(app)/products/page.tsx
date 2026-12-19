@@ -62,6 +62,7 @@ import {
 import { lookupProductsByPlu, fetchNextProductPlu } from '@/lib/itemCode'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
 import BrandLoader from '@/components/BrandLoader'
+import { formatTaxMoney } from '@/lib/tax'
 
 interface Category {
   id: string
@@ -949,7 +950,7 @@ export default function ProductsPage() {
     }
   }
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val)
+  const formatCurrency = (val: number) => formatTaxMoney(val)
 
   if (authLoading || loading) {
     return (

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { formatCurrency } from '@/lib/utils'
 import { loyaltyCategoryMatches } from '@/lib/loyalty'
 import type { LoyaltyCategory, LoyaltyCondition } from '@/lib/loyalty-types'
+import { currencyMark, currencyPrefix } from '@/lib/tax'
 
 type Scope = 'item' | 'invoice'
 
@@ -60,7 +61,7 @@ export function describeLoyaltyCategory(cat: LoyaltyCategory, isCash: boolean, s
         : `${Math.floor(cat.reward_value)} points per ${per}`
       : isCash
         ? `${cat.reward_value}% of ${base} as cashback`
-        : `${cat.reward_value} points per ₹100 of ${base}`
+        : `${cat.reward_value} points per ${currencyPrefix()}100 of ${base}`
   return `${when} → ${reward}`
 }
 
@@ -124,7 +125,7 @@ export default function LoyaltyCategoriesEditor({ categories, scope, isCash, onC
           <Layers className="h-6 w-6 text-gray-400" />
           <p className="text-sm font-medium">No categories yet</p>
           <p className="max-w-md text-xs text-gray-500">
-            Create categories such as “High margin” (margin ≥ 30%) or “Big profit” (profit ≥ ₹500), each with its own{' '}
+            Create categories such as “High margin” (margin ≥ 30%) or “Big profit” (profit ≥ {currencyPrefix()}500), each with its own{' '}
             {isCash ? 'cashback' : 'points'} reward.
           </p>
         </div>
@@ -189,7 +190,7 @@ export default function LoyaltyCategoriesEditor({ categories, scope, isCash, onC
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="margin_percent">Profit margin %</SelectItem>
-                      <SelectItem value="profit_amount">Profit amount ₹</SelectItem>
+                      <SelectItem value="profit_amount">Profit amount {currencyMark()}</SelectItem>
                     </SelectContent>
                   </Select>
                   <Select value={c.op} onValueChange={(v) => updateCondition(i, j, { op: v as LoyaltyCondition['op'] })}>
@@ -211,7 +212,7 @@ export default function LoyaltyCategoriesEditor({ categories, scope, isCash, onC
                     value={c.value}
                     onChange={(e) => updateCondition(i, j, { value: parseFloat(e.target.value) || 0 })}
                   />
-                  <span className="text-xs text-gray-500">{c.field === 'margin_percent' ? '%' : '₹'}</span>
+                  <span className="text-xs text-gray-500">{c.field === 'margin_percent' ? '%' : currencyMark()}</span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -256,8 +257,8 @@ export default function LoyaltyCategoriesEditor({ categories, scope, isCash, onC
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="percent">{isCash ? 'Cashback %' : 'Points per ₹100'}</SelectItem>
-                    <SelectItem value="fixed">{isCash ? 'Fixed cashback ₹' : 'Fixed points'}</SelectItem>
+                    <SelectItem value="percent">{isCash ? 'Cashback %' : `Points per ${currencyPrefix()}100`}</SelectItem>
+                    <SelectItem value="fixed">{isCash ? `Fixed cashback ${currencyMark()}` : 'Fixed points'}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Input
@@ -302,11 +303,11 @@ export default function LoyaltyCategoriesEditor({ categories, scope, isCash, onC
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Sale value (₹)</Label>
+              <Label className="text-xs">Sale value ({currencyMark()})</Label>
               <Input type="number" className="h-9 w-32" value={testSale} onChange={(e) => setTestSale(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Purchase cost (₹)</Label>
+              <Label className="text-xs">Purchase cost ({currencyMark()})</Label>
               <Input type="number" className="h-9 w-32" value={testCost} onChange={(e) => setTestCost(e.target.value)} />
             </div>
             <p className="pb-2 text-sm">

@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { formatTaxMoney, getActiveTax } from '@/lib/tax'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -28,7 +29,13 @@ export function publicSiteUrl(): string {
   return typeof window !== 'undefined' ? window.location.origin : ''
 }
 
+/**
+ * Format money in the business's currency: INR for tax-free and GST stores
+ * (unchanged), the VAT country's currency (AED, SAR, …) for VAT stores.
+ */
 export function formatCurrency(amount: number): string {
+  const tax = getActiveTax()
+  if (tax.currency !== 'INR') return formatTaxMoney(amount, tax)
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',

@@ -30,6 +30,7 @@ import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { useCancelReasonDialog } from '@/hooks/useCancelReasonDialog'
 import PaginationControls from '@/components/ui/pagination-controls'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
+import { formatTaxMoney } from '@/lib/tax'
 
 interface Party {
   id: string
@@ -125,7 +126,7 @@ export default function DebitNotesPage() {
   }
 
   const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val)
+    formatTaxMoney(val)
 
   const getStatusBadge = (status: string) => <StatusBadge status={status} />
 

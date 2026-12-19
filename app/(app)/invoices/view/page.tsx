@@ -27,6 +27,7 @@ import { sendInvoiceOnTelegram } from '@/lib/telegram'
 import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/additionalCharges'
 import type { LoyaltySettings } from '@/lib/loyalty-types'
 import BrandLoader from '@/components/BrandLoader'
+import { useTax } from '@/hooks/useTax'
 
 interface InvoiceItem {
   id: string
@@ -48,6 +49,7 @@ interface PartyInfo {
   city: string
   state: string
   gstin: string
+  trn?: string
 }
 
 interface Invoice {
@@ -67,6 +69,9 @@ interface Invoice {
   cgst_total: number
   sgst_total: number
   igst_total: number
+  tax_total?: number
+  tax_regime?: string
+  currency?: string
   total_amount: number
   is_inter_state: boolean
   notes: string
@@ -110,6 +115,7 @@ function partyDetails(invoice: Invoice) {
 }
 
 function InvoiceViewContent() {
+  const { tax } = useTax()
   const searchParams = useSearchParams()
   const id = searchParams.get('id')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
@@ -285,7 +291,9 @@ function InvoiceViewContent() {
                   <p className="font-bold text-gray-900">{partyName(invoice)}</p>
                   <p className="text-sm text-gray-600">{p?.address}</p>
                   <p className="text-sm text-gray-600">{p?.city}{p?.city && p?.state ? ', ' : ''}{p?.state}</p>
-                  {p?.gstin && <p className="text-sm text-gray-600 mt-1">GSTIN: {p.gstin}</p>}
+                  {invoice.tax_regime === 'vat'
+                    ? p?.trn && <p className="text-sm text-gray-600 mt-1">{tax.numberLabel}: {p.trn}</p>
+                    : p?.gstin && <p className="text-sm text-gray-600 mt-1">GSTIN: {p.gstin}</p>}
                 </div>
               </div>
 
@@ -338,7 +346,12 @@ function InvoiceViewContent() {
                       <span>{formatCurrency(charge.amount)}</span>
                     </div>
                   ))}
-                  {invoice.is_inter_state ? (
+                  {invoice.tax_regime === 'vat' ? (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">{tax.label}</span>
+                      <span>{formatCurrency(invoice.tax_total || 0)}</span>
+                    </div>
+                  ) : invoice.is_inter_state ? (
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">IGST</span>
                       <span>{formatCurrency(invoice.igst_total)}</span>

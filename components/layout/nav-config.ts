@@ -210,12 +210,14 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    name: 'GST',
+    name: 'Tax',
     icon: Calculator,
     accent: '#c026d3',
     children: [
+      { name: 'Tax Summary & VAT Return', href: '/tax', icon: Calculator },
       { name: 'GST Reports', href: '/gst', icon: Calculator },
       { name: 'E-Invoicing', href: '/e-invoicing', icon: FileCode },
+      { name: 'Tax Settings', href: '/settings/tax', icon: GearSix },
     ],
   },
   {

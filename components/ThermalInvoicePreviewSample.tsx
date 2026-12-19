@@ -1,5 +1,7 @@
 'use client'
 
+import { currencyPrefix, formatAmount } from '@/lib/tax'
+
 const SAMPLE_ITEMS = [
   {
     sn: 1,
@@ -56,7 +58,7 @@ const DEFAULT_BUSINESS: ThermalPreviewBusiness = {
 }
 
 function formatInr(value: number) {
-  return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `${currencyPrefix()}${formatAmount(value)}`
 }
 
 function TwoInchItemTable() {

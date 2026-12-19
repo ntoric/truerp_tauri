@@ -16,6 +16,7 @@ import { notifyError } from '@/lib/notify'
 import { usePagination } from '@/hooks/usePagination'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import PaginationControls from '@/components/ui/pagination-controls'
+import { formatTaxMoney } from '@/lib/tax'
 
 interface Party {
   id: string
@@ -54,7 +55,7 @@ export default function PurchaseOrdersPage() {
     finally { setLoading(false) }
   }
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val)
+  const formatCurrency = (val: number) => formatTaxMoney(val)
 
   const getStatusBadge = (status: string) => <StatusBadge status={status} />
 

@@ -46,6 +46,7 @@ import LoyaltyCategoriesEditor from '@/components/loyalty/LoyaltyCategoriesEdito
 import ExcludedCustomersCard from '@/components/loyalty/ExcludedCustomersCard'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { LoyaltySettings as SharedLoyaltySettings } from '@/lib/loyalty-types'
+import { currencyMark, currencyPrefix } from '@/lib/tax'
 
 /** Signed change and resulting balance of a ledger row, in its own unit. */
 function txnDisplay(tx: LoyaltyTransaction): { positive: boolean; delta: string; balance: string } {
@@ -759,12 +760,12 @@ export default function LoyaltyPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="points">Points — redeem points for a discount</SelectItem>
-                      <SelectItem value="cash">Cash — credit ₹ cashback to the customer</SelectItem>
+                      <SelectItem value="cash">Cash — credit {currencyMark()} cashback to the customer</SelectItem>
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-gray-500">
                     {isCash
-                      ? 'Customers earn a percentage of each bill as ₹ cashback, redeemable rupee-for-rupee on later bills.'
+                      ? `Customers earn a percentage of each bill as ${currencyMark()} cashback, redeemable at face value on later bills.`
                       : 'Customers earn points on each bill and redeem them at the value per point below.'}{' '}
                     Existing balances in the other type are kept and come back if you switch again.
                   </p>
@@ -810,7 +811,7 @@ export default function LoyaltyPage() {
                       />
                       <p className="text-xs text-gray-500">
                         Only items with at least this margin on selling price earn{' '}
-                        {isCash ? 'cashback' : 'points'}. Example: sold ₹100, cost ₹80 → 20% margin. Use 0 to
+                        {isCash ? 'cashback' : 'points'}. Example: sold {currencyPrefix()}100, cost {currencyPrefix()}80 → 20% margin. Use 0 to
                         include every profitable item.
                       </p>
                     </>
@@ -841,12 +842,12 @@ export default function LoyaltyPage() {
                           }
                         />
                         <p className="text-xs text-gray-500">
-                          Example: ₹1,000 {earnBaseLabel} → {formatCurrency((1000 * (settings.cashback_percent || 0)) / 100)} cashback.
+                          Example: {currencyPrefix()}1,000 {earnBaseLabel} → {formatCurrency((1000 * (settings.cashback_percent || 0)) / 100)} cashback.
                         </p>
                       </div>
                     )}
                     <div className="space-y-2">
-                      <Label>Minimum cashback to redeem (₹)</Label>
+                      <Label>Minimum cashback to redeem ({currencyMark()})</Label>
                       <Input
                         type="number"
                         min={0}
@@ -863,7 +864,7 @@ export default function LoyaltyPage() {
                     {!isCategory && (
                       <>
                         <div className="space-y-2">
-                          <Label>Earn rate — {isMargin ? 'profit' : 'spend'} amount (₹)</Label>
+                          <Label>Earn rate — {isMargin ? 'profit' : 'spend'} amount ({currencyMark()})</Label>
                           <Input
                             type="number"
                             min={1}
@@ -890,13 +891,13 @@ export default function LoyaltyPage() {
                             }
                           />
                           <p className="text-xs text-gray-500">
-                            Example: ₹{settings.spend_amount} {isMargin ? 'profit' : 'spent'} → {settings.points_per_spend} point(s).
+                            Example: {currencyPrefix()}{settings.spend_amount} {isMargin ? 'profit' : 'spent'} → {settings.points_per_spend} point(s).
                           </p>
                         </div>
                       </>
                     )}
                     <div className="space-y-2">
-                      <Label>Redemption value (₹ per point)</Label>
+                      <Label>Redemption value ({currencyMark()} per point)</Label>
                       <Input
                         type="number"
                         min={0.01}
@@ -985,7 +986,7 @@ export default function LoyaltyPage() {
                           <th className="pb-2 font-medium">Customer</th>
                           <th className="pb-2 font-medium">Phone</th>
                           {!isCash && <th className="pb-2 font-medium text-right">Points</th>}
-                          <th className="pb-2 font-medium text-right">{isCash ? 'Cashback (₹)' : 'Value (₹)'}</th>
+                          <th className="pb-2 font-medium text-right">{isCash ? `Cashback (${currencyMark()})` : `Value (${currencyMark()})`}</th>
                           <th className="pb-2 font-medium text-right">Actions</th>
                         </tr>
                       </thead>
@@ -1633,7 +1634,7 @@ export default function LoyaltyPage() {
               Current balance: <strong>{customerBalanceLabel(adjustCustomer)}</strong>
             </p>
             <div className="space-y-2">
-              <Label>{isCash ? 'Cashback change (₹)' : 'Points change'}</Label>
+              <Label>{isCash ? `Cashback change (${currencyMark()})` : 'Points change'}</Label>
               <div className="flex gap-2">
                 <Button
                   type="button"

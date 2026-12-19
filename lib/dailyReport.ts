@@ -168,11 +168,11 @@ export const dailyReportSummaryHelp: Record<string, string> = {
   loyalty_points_earned:
     'Loyalty points credited to customers from sales in this period (earn transactions).',
   loyalty_points_redeemed:
-    'Loyalty points customers redeemed against bills in this period. Redemption value is the ₹ discount granted.',
+    'Loyalty points customers redeemed against bills in this period. Redemption value is the discount amount granted.',
   loyalty_cash_earned:
-    'Loyalty cashback (₹) credited to customers from sales in this period (earn transactions).',
+    'Loyalty cashback credited to customers from sales in this period (earn transactions).',
   loyalty_cash_redeemed:
-    'Loyalty cashback (₹) customers redeemed as a discount against bills in this period.',
+    'Loyalty cashback customers redeemed as a discount against bills in this period.',
 }
 
 function isMetric(value: unknown): value is DailyReportMetric {

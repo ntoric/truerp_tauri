@@ -43,6 +43,7 @@ import { CalendarClock, FileDown, FileText, Loader2, Send } from 'lucide-react'
 import { TelegramLinkPanel } from '@/components/parties/TelegramLinkPanel'
 import StatementPeriodDaysInput from '@/components/parties/StatementPeriodDaysInput'
 import StatementScheduleFields, { defaultScheduleTiming, type ScheduleTiming } from '@/components/parties/StatementScheduleFields'
+import { currencyPrefix } from '@/lib/tax'
 
 type Target =
   | { kind: 'single'; party: { id: string; name: string; phone?: string } }
@@ -160,8 +161,8 @@ export default function SendStatementDialog({ open, onOpenChange, target, initia
         settings?.store_name || SAMPLE_STATEMENT_VALUES.store_name,
         `Account statement for ${single?.name ?? SAMPLE_STATEMENT_VALUES.customer_name}`,
         `Period: ${displayDate(range.from_date)} – ${displayDate(range.to_date)}`,
-        `Opening balance: ₹${opening}`,
-        `Closing balance: ₹${closing}`,
+        `Opening balance: ${currencyPrefix()}${opening}`,
+        `Closing balance: ${currencyPrefix()}${closing}`,
       ].join('\n')
     }
     const body = settings?.whatsapp_template_body?.trim() || DEFAULT_STATEMENT_TEMPLATE

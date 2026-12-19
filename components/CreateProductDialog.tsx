@@ -4,6 +4,8 @@ import Allow from '@/components/Allow'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import { useDiscount } from '@/hooks/useDiscount'
+import { useTax } from '@/hooks/useTax'
+import VatProductFields from '@/components/VatProductFields'
 import { isSuperAdmin } from '@/lib/roles'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -42,6 +44,7 @@ export interface CreatedProduct {
   purchase_price: number
   tax_rate: number
   gst_enabled?: boolean
+  tax_category?: string
   unit: string
   stock_qty: number
   category: string
@@ -81,6 +84,7 @@ export type ProductFormState = {
   min_stock: number
   tax_rate: number
   gst_enabled: boolean
+  tax_category?: string
   item_type: string
   low_stock_alert: boolean
   hsn_code: string
@@ -134,6 +138,8 @@ export default function CreateProductDialog({
 }: CreateProductDialogProps) {
   const { user } = useAuth()
   const { isDiscountEnabled } = useDiscount()
+  const { tax } = useTax()
+  const isVat = tax.regime === 'vat'
   const canUseCameraBarcodeScanner = isSuperAdmin(user?.role)
   const {
     fieldErrors,
@@ -649,19 +655,29 @@ export default function CreateProductDialog({
             </TabsContent>
 
             <TabsContent value="pricing" className="space-y-4 mt-4">
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div>
-                  <Label htmlFor="create_gst_enabled">Enable GST</Label>
-                  <p className="text-xs text-muted-foreground">
-                    When disabled, prices are GST exempt and tax rate is set to 0%.
-                  </p>
-                </div>
-                <Switch
-                  id="create_gst_enabled"
-                  checked={newItem.gst_enabled}
-                  onCheckedChange={handleGstEnabledChange}
+              {isVat ? (
+                <VatProductFields
+                  idPrefix="create"
+                  category={newItem.tax_category}
+                  onCategoryChange={(v) => updateNewItem({ tax_category: v })}
+                  pricesIncludeTax={newItem.sale_price_with_tax}
+                  onPricesIncludeTaxChange={(v) => updateNewItem({ sale_price_with_tax: v, purchase_price_with_tax: v })}
                 />
-              </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-lg border p-4">
+                  <div>
+                    <Label htmlFor="create_gst_enabled">Enable GST</Label>
+                    <p className="text-xs text-muted-foreground">
+                      When disabled, prices are GST exempt and tax rate is set to 0%.
+                    </p>
+                  </div>
+                  <Switch
+                    id="create_gst_enabled"
+                    checked={newItem.gst_enabled}
+                    onCheckedChange={handleGstEnabledChange}
+                  />
+                </div>
+              )}
 
               <div className="space-y-4">
                 <div className="space-y-2">

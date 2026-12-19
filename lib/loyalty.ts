@@ -1,4 +1,5 @@
 import type { LoyaltyCategory, LoyaltyCondition, LoyaltySettings } from './loyalty-types'
+import { currencyPrefix, formatAmount } from '@/lib/tax'
 
 /** True when the store rewards customers with ₹ cashback instead of points. */
 export function isCashLoyalty(settings: LoyaltySettings | null | undefined): boolean {
@@ -19,7 +20,7 @@ export function loyaltyAvailable(
 /** Human label for a balance/redeem value in the active unit, e.g. "120 pts" or "₹45.50". */
 export function formatLoyaltyValue(settings: LoyaltySettings | null | undefined, value: number): string {
   if (isCashLoyalty(settings)) {
-    return `₹${roundMoney(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    return `${currencyPrefix()}${formatAmount(roundMoney(value))}`
   }
   return `${Math.floor(value).toLocaleString()} pts`
 }
@@ -64,7 +65,7 @@ export function computeLoyaltyDiscount(
   if (cash) {
     const min = settings.min_redeem_amount ?? 0
     if (min > 0 && toRedeem < min) {
-      return { discount: 0, error: `Minimum ₹${min} cashback required` }
+      return { discount: 0, error: `Minimum ${currencyPrefix()}${min} cashback required` }
     }
     if (toRedeem > available + 0.001) {
       return { discount: 0, error: 'Insufficient cashback balance' }

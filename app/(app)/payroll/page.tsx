@@ -38,6 +38,7 @@ import {
   defaultBankAccountSelection,
   resolveBankAccountSelection,
 } from '@/hooks/useBankAccounts'
+import { formatTaxMoney } from '@/lib/tax'
 
 interface Staff {
   id: string
@@ -644,7 +645,7 @@ export default function PayrollPage() {
     } catch (err) { console.error(err) }
   }
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val)
+  const formatCurrency = (val: number) => formatTaxMoney(val)
 
   // Attendance-based salary preview — mirrors the backend calc. When no
   // attendance exists for the period the full basic salary is payable.

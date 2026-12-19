@@ -43,6 +43,7 @@ import BulkCreateProductsDialog from '@/components/BulkCreateProductsDialog'
 import type { LoyaltySettings } from '@/lib/loyalty-types'
 import BrandLoader from '@/components/BrandLoader'
 import PrintInvoiceDialog, { type PrintInvoiceTarget } from '@/components/PrintInvoiceDialog'
+import { currencyPrefix } from '@/lib/tax'
 
 interface Invoice {
   id: string
@@ -770,9 +771,9 @@ export default function InvoicesPage() {
                             {loyaltySettings?.is_enabled && ((inv.loyalty_cash_earned ?? 0) > 0 || (inv.loyalty_cash_redeemed ?? 0) > 0) && (
                               <StatusBadge tone="warning" title={`Cashback earned ${formatCurrency(inv.loyalty_cash_earned ?? 0)} · Redeemed ${formatCurrency(inv.loyalty_cash_redeemed ?? 0)}`}>
                                 <Gift className="h-3 w-3" />
-                                {(inv.loyalty_cash_earned ?? 0) > 0 ? `+₹${inv.loyalty_cash_earned}` : ''}
+                                {(inv.loyalty_cash_earned ?? 0) > 0 ? `+${currencyPrefix()}${inv.loyalty_cash_earned}` : ''}
                                 {(inv.loyalty_cash_earned ?? 0) > 0 && (inv.loyalty_cash_redeemed ?? 0) > 0 ? ' / ' : ''}
-                                {(inv.loyalty_cash_redeemed ?? 0) > 0 ? `−₹${inv.loyalty_cash_redeemed}` : ''}
+                                {(inv.loyalty_cash_redeemed ?? 0) > 0 ? `−${currencyPrefix()}${inv.loyalty_cash_redeemed}` : ''}
                               </StatusBadge>
                             )}
                             {loyaltySettings?.is_enabled && ((inv.loyalty_points_earned ?? 0) > 0 || (inv.loyalty_points_redeemed ?? 0) > 0) && (

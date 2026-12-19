@@ -23,6 +23,7 @@ import {
   validatePartyForm,
 } from '@/lib/partyValidation'
 import { notifyError, notifySuccess } from '@/lib/notify'
+import { useTax } from '@/hooks/useTax'
 import LoyaltyCardAssignField, {
   assignNextLoyaltyCard,
   linkLoyaltyCard,
@@ -32,6 +33,8 @@ import LoyaltyCardAssignField, {
 
 export default function CreatePartyPage() {
   const router = useRouter()
+  const { tax } = useTax()
+  const isVat = tax.regime === 'vat'
   const searchParams = useSearchParams()
   const typeParam = searchParams.get('type') || 'customer'
   const {
@@ -122,6 +125,7 @@ export default function CreatePartyPage() {
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         gstin: formData.gstin.trim().toUpperCase(),
+        trn: (formData.trn ?? '').replace(/\s/g, '').toUpperCase(),
         pan: formData.pan.trim().toUpperCase(),
         tan: formData.tan.trim().toUpperCase(),
         pincode: formData.pincode.trim(),
@@ -287,46 +291,67 @@ export default function CreatePartyPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>GST & Tax Information</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="gstin">GSTIN</Label>
-                <Input
-                  id="gstin"
-                  value={formData.gstin}
-                  onChange={(e) => updateField('gstin', e.target.value.toUpperCase())}
-                  className={cn(fieldErrors.gstin && 'border-red-500')}
-                  placeholder="15-character GSTIN"
-                />
-                <FieldError message={fieldErrors.gstin} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="pan">PAN</Label>
-                <Input
-                  id="pan"
-                  value={formData.pan}
-                  onChange={(e) => updateField('pan', e.target.value.toUpperCase())}
-                  className={cn(fieldErrors.pan && 'border-red-500')}
-                  placeholder="ABCDE1234F"
-                />
-                <FieldError message={fieldErrors.pan} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="tan">TAN</Label>
-                <Input
-                  id="tan"
-                  value={formData.tan}
-                  onChange={(e) => updateField('tan', e.target.value.toUpperCase())}
-                  className={cn(fieldErrors.tan && 'border-red-500')}
-                  placeholder="ABCD12345E"
-                />
-                <FieldError message={fieldErrors.tan} />
-              </div>
-            </CardContent>
-          </Card>
+          {isVat ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{tax.label} registration</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="trn">{tax.numberLabel}</Label>
+                  <Input
+                    id="trn"
+                    value={formData.trn ?? ''}
+                    onChange={(e) => updateField('trn', e.target.value.toUpperCase())}
+                    className={cn(fieldErrors.trn && 'border-red-500')}
+                    placeholder={`Customer's ${tax.numberLabel}, for B2B tax invoices`}
+                  />
+                  <FieldError message={fieldErrors.trn} />
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>GST & Tax Information</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="gstin">GSTIN</Label>
+                  <Input
+                    id="gstin"
+                    value={formData.gstin}
+                    onChange={(e) => updateField('gstin', e.target.value.toUpperCase())}
+                    className={cn(fieldErrors.gstin && 'border-red-500')}
+                    placeholder="15-character GSTIN"
+                  />
+                  <FieldError message={fieldErrors.gstin} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pan">PAN</Label>
+                  <Input
+                    id="pan"
+                    value={formData.pan}
+                    onChange={(e) => updateField('pan', e.target.value.toUpperCase())}
+                    className={cn(fieldErrors.pan && 'border-red-500')}
+                    placeholder="ABCDE1234F"
+                  />
+                  <FieldError message={fieldErrors.pan} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tan">TAN</Label>
+                  <Input
+                    id="tan"
+                    value={formData.tan}
+                    onChange={(e) => updateField('tan', e.target.value.toUpperCase())}
+                    className={cn(fieldErrors.tan && 'border-red-500')}
+                    placeholder="ABCD12345E"
+                  />
+                  <FieldError message={fieldErrors.tan} />
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

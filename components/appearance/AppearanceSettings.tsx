@@ -42,6 +42,7 @@ import {
 import { COLOR_THEMES, DEFAULT_COLOR_THEME_ID, DEFAULT_CUSTOM_HEX, normalizeHex } from '@/lib/colorThemes'
 import type { ThemeMode } from '@/lib/themeMode'
 import { cn } from '@/lib/utils'
+import { formatTaxMoney } from '@/lib/tax'
 
 /* ------------------------------------------------------------------ */
 /* Building blocks                                                     */
@@ -687,9 +688,9 @@ function Segmented<T extends string>({
 
 function LivePreview({ accentHex }: { accentHex: string }) {
   const rows = [
-    { id: 'INV-1042', party: 'Sharma Traders', total: '₹2,490.00' },
-    { id: 'INV-1041', party: 'Green Mart', total: '₹4,980.00' },
-    { id: 'INV-1040', party: 'Nova Foods', total: '₹7,470.00' },
+    { id: 'INV-1042', party: 'Sharma Traders', total: formatTaxMoney(2490) },
+    { id: 'INV-1041', party: 'Green Mart', total: formatTaxMoney(4980) },
+    { id: 'INV-1040', party: 'Nova Foods', total: formatTaxMoney(7470) },
   ]
   return (
     <div className="space-y-3">

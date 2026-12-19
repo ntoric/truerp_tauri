@@ -1,3 +1,5 @@
+import { effectiveTaxRate } from '@/lib/tax'
+
 /** Coerce form/API values to a finite number (HTML inputs often yield strings). */
 export function parseItemNumber(value: unknown, fallback = 0): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -9,6 +11,7 @@ export function parseItemNumber(value: unknown, fallback = 0): number {
 
   raw = raw
     .replace(/₹/g, '')
+    .replace(/\b(?:INR|AED|SAR|OMR|BHD)\b/gi, '')
     .replace(/rs\.?/gi, '')
     .replace(/,/g, '')
     .trim()
@@ -71,18 +74,21 @@ export function exclusiveUnitPrice(
 export type ProductGstFields = {
   gst_enabled?: boolean | null
   tax_rate?: unknown
+  tax_category?: unknown
 }
 
-/** Whether GST applies to a product. The business is tax-free, so this is always false. */
+/**
+ * Whether tax applies to a product's price under the business's regime
+ * (see lib/tax). With the default "none" regime billing is tax-free, so this
+ * is false and prices are used as entered.
+ */
 export function isProductGstEnabled(product: ProductGstFields): boolean {
-  void product
-  return false
+  return effectiveTaxRate(product) > 0
 }
 
-/** Effective GST rate for invoice/POS lines — always 0, billing is tax-free. */
+/** Effective tax rate for invoice/POS lines under the active regime (0 when tax-free). */
 export function productTaxRate(product: ProductGstFields): number {
-  void product
-  return 0
+  return effectiveTaxRate(product)
 }
 
 /** Tax-exclusive sale unit price respecting product GST settings. */

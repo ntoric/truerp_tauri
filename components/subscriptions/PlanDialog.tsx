@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { notifyError, notifySuccess } from '@/lib/notify'
-import { createPlan, updatePlan, type BillingCycle, type SubscriptionPlan } from '@/lib/subscriptions'
+import { SUBSCRIPTION_CURRENCIES, createPlan, currencyDigits, updatePlan, type BillingCycle, type SubscriptionPlan } from '@/lib/subscriptions'
 
 interface Form {
   name: string
@@ -150,7 +150,7 @@ export default function PlanDialog({
                 id="plan-price"
                 type="number"
                 min={0}
-                step="0.01"
+                step={currencyDigits(form.currency) === 3 ? '0.001' : '0.01'}
                 value={form.price}
                 onChange={(e) => set('price', e.target.value)}
                 placeholder="0"
@@ -158,7 +158,21 @@ export default function PlanDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="plan-currency">Currency</Label>
-              <Input id="plan-currency" maxLength={3} value={form.currency} onChange={(e) => set('currency', e.target.value)} />
+              <Select value={form.currency || 'INR'} onValueChange={(v) => set('currency', v)}>
+                <SelectTrigger id="plan-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SUBSCRIPTION_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.code} — {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {form.currency && form.currency !== 'INR' && (
+                <p className="text-xs text-muted-foreground">Billed as an export of services: invoices are zero-rated under your LUT.</p>
+              )}
             </div>
           </div>
           <div className="space-y-1.5">

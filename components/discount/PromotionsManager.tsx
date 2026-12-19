@@ -23,6 +23,7 @@ import {
   type Promotion,
 } from '@/lib/promotions'
 import { CalendarClock, Loader2, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react'
+import { currencyPrefix } from '@/lib/tax'
 
 type Draft = Omit<Promotion, 'id' | 'live_now'> & { id?: string }
 
@@ -302,7 +303,7 @@ export default function PromotionsManager({ canEdit }: { canEdit: boolean }) {
               compact
               icon={Tag}
               title="No promotions yet"
-              hint="Create a promotion such as “10% off snacks every weekend” or “₹100 off bills over ₹2,000 in December”."
+              hint={`Create a promotion such as “10% off snacks every weekend” or “${currencyPrefix()}100 off bills over ${currencyPrefix()}2,000 in December”.`}
             />
           ) : (
             <div className="divide-y rounded-md border">
