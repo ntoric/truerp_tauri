@@ -2,6 +2,7 @@
 
 import type { InvoiceSettingsRecord, InvoiceTemplateCustomization } from '@/lib/invoiceTemplateSettings'
 import { invoiceLogoClass } from '@/lib/logoAspect'
+import { formatSupplyState } from '@/lib/indianStates'
 
 export interface GstPreviewBusiness {
   name?: string
@@ -11,6 +12,8 @@ export interface GstPreviewBusiness {
   pincode?: string
   phone?: string
   gstin?: string
+  supply_state?: string
+  supply_state_code?: string
   logo_url?: string
   logo_aspect_ratio?: string
 }
@@ -72,6 +75,7 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
     business?.address ||
     '14, Gandhi Nagar, Opp. Anna Bus Stand, Coimbatore, Tamil Nadu, 641001'
   const companyPhone = business?.phone || '9876543210'
+  const supplyState = formatSupplyState(business?.supply_state, business?.supply_state_code)
 
   const headerClass =
     theme === 'modern'
@@ -109,6 +113,9 @@ export default function GstInvoicePreviewSample({ settings, customization, busin
               <p className="mt-1 max-w-xs text-[10px] text-gray-600">{companyLine}</p>
               {customization.theme_settings.show_phone_on_invoice ? (
                 <p className="text-[10px] text-gray-600">Mobile {companyPhone}</p>
+              ) : null}
+              {supplyState ? (
+                <p className="text-[10px] text-gray-600">State of Supply: {supplyState}</p>
               ) : null}
             </div>
           </div>

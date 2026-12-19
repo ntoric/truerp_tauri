@@ -27,6 +27,7 @@ import { sendInvoiceOnTelegram } from '@/lib/telegram'
 import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/additionalCharges'
 import type { LoyaltySettings } from '@/lib/loyalty-types'
 import BrandLoader from '@/components/BrandLoader'
+import { formatSupplyState } from '@/lib/indianStates'
 
 interface InvoiceItem {
   id: string
@@ -120,6 +121,7 @@ function InvoiceViewContent() {
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false)
   const [sendingTelegram, setSendingTelegram] = useState(false)
   const [loyaltySettings, setLoyaltySettings] = useState<LoyaltySettings | null>(null)
+  const [supplyState, setSupplyState] = useState('')
 
   useEffect(() => {
     if (id) {
@@ -127,7 +129,20 @@ function InvoiceViewContent() {
       fetchFieldDefs()
     }
     fetchLoyaltySettings()
+    fetchSupplyState()
   }, [id])
+
+  const fetchSupplyState = async () => {
+    try {
+      const res = await apiFetch('/business', { timeoutMs: 5000 })
+      if (res.ok) {
+        const b = await res.json()
+        setSupplyState(formatSupplyState(b?.supply_state, b?.supply_state_code))
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
 
   const fetchFieldDefs = async () => {
     const res = await apiFetch('/settings/invoice-custom-fields')
@@ -268,6 +283,9 @@ function InvoiceViewContent() {
                 <div>
                   <h1 className="app-page-title">BILL OF SUPPLY</h1>
                   <p className="text-gray-500 mt-1">{invoice.invoice_number}</p>
+                  {supplyState && (
+                    <p className="text-sm text-gray-600 mt-1">State of Supply: {supplyState}</p>
+                  )}
                   {invoice.pdf_template && (
                     <p className="text-xs text-muted-foreground mt-1">Layout: {invoice.pdf_template}</p>
                   )}

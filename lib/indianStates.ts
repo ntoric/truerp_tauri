@@ -49,3 +49,21 @@ export const INDIAN_STATES: IndianState[] = [
 export const STATE_CODE_BY_NAME: Record<string, string> = Object.fromEntries(
   INDIAN_STATES.map((s) => [s.name, s.code])
 )
+
+const STATE_NAME_BY_CODE: Record<string, string> = Object.fromEntries(
+  INDIAN_STATES.map((s) => [s.code, s.name])
+)
+
+/**
+ * Formats a store's state of supply as "Tamil Nadu (Code: 33)", deriving the
+ * missing name or code. Returns '' when neither is set.
+ */
+export function formatSupplyState(name?: string | null, code?: string | null): string {
+  let n = String(name || '').trim()
+  let c = String(code || '').trim()
+  if (!c && n) c = STATE_CODE_BY_NAME[n] || ''
+  if (!n && c) n = STATE_NAME_BY_CODE[c] || ''
+  if (n && c) return `${n} (Code: ${c})`
+  if (c) return `Code: ${c}`
+  return n
+}

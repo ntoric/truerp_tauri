@@ -142,6 +142,8 @@ export default function InvoiceTemplateSettingsEditor({ backHref = '/settings' }
           pincode: b.pincode,
           phone: b.phone,
           gstin: b.gstin,
+          supply_state: b.supply_state,
+          supply_state_code: b.supply_state_code,
           logo_url: b.logo_url,
           logo_aspect_ratio: b.logo_aspect_ratio,
         })

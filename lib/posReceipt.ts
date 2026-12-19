@@ -1,3 +1,4 @@
+import { formatSupplyState } from '@/lib/indianStates'
 import { thermalWidthMM, type ThermalPrintSize } from '@/lib/printSizes'
 import { formatQty } from '@/lib/numbers'
 import { formatPaymentSplitsLabel, type PaymentSplit } from '@/lib/paymentSplits'
@@ -6,6 +7,8 @@ import { displayAdditionalChargeRows, type AdditionalChargeItem } from '@/lib/ad
 export interface POSReceiptBusiness {
   name?: string
   gstin?: string
+  supply_state?: string
+  supply_state_code?: string
   address?: string
   city?: string
   state?: string
@@ -133,6 +136,10 @@ export function buildPOSReceiptContent(
 
   lines.push(strong)
   lines.push('BILL OF SUPPLY')
+  const supplyState = formatSupplyState(business.supply_state, business.supply_state_code)
+  if (supplyState) {
+    for (const line of wrapText(`State of Supply: ${supplyState}`, cols)) lines.push(line)
+  }
   lines.push(labelValue('Invoice', sale.invoice_number, cols))
   const date = sale.date ? new Date(sale.date) : new Date()
   const dateLabel = Number.isNaN(date.getTime())
