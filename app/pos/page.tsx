@@ -41,7 +41,7 @@ import {
 import BarcodeScannerInput, { type BarcodeScannerInputHandle } from '@/components/ui/BarcodeScannerInput'
 import { printThermalContent } from '@/lib/printDocument'
 import { formatQty, linePayableTotal, lineTaxAmount, productSaleUnitPrice, productTaxRate, isProductGstEnabled, parseMoney, limitDecimalInput, roundMoney } from '@/lib/numbers'
-import { fetchProductBatches, pickDefaultBatch } from '@/lib/productBatches'
+import { fetchProductBatches, pickDefaultBatch, type ProductBatchStock } from '@/lib/productBatches'
 import { KeyboardShortcutsProvider, useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { useFormKeyboardShortcuts } from '@/hooks/useFormKeyboardShortcuts'
 import KeyboardShortcutsTrigger from '@/components/keyboard-shortcuts/KeyboardShortcutsTrigger'
@@ -280,6 +280,95 @@ function CartHoverPopover({
           {label}
         </p>
         <div className="space-y-0.5 break-words text-gray-900">{details}</div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const formatBatchExp = (exp?: string | null) => {
+  if (!exp) return ''
+  const d = new Date(exp)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN')
+}
+
+/** Cart-line batch switcher: lists the product's in-stock batches (FEFO order) and lets the cashier pick one. */
+function CartBatchSelect({
+  productId,
+  batchNo,
+  expDate,
+  onSelect,
+}: {
+  productId: string
+  batchNo?: string
+  expDate?: string | null
+  onSelect: (batch: ProductBatchStock) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [batches, setBatches] = useState<ProductBatchStock[] | null>(null)
+
+  const load = () => {
+    setBatches(null)
+    void fetchProductBatches(productId).then(setBatches)
+  }
+
+  const exp = formatBatchExp(expDate)
+  const named = (batches ?? []).filter((b) => b.batch_no?.trim())
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o)
+        if (o) load()
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex max-w-full items-center gap-0.5 rounded text-left text-[10px] leading-snug text-amber-700 hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500"
+          aria-label="Change batch"
+        >
+          <span className="break-words">
+            Batch: {batchNo || '—'}
+            {exp ? ` · Exp ${exp}` : ''}
+          </span>
+          <ChevronDown className="h-3 w-3 shrink-0" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-1">
+        <p className="px-2 pb-1 pt-0.5 text-[11px] font-medium text-gray-500">Select batch</p>
+        <div className="max-h-60 overflow-y-auto text-xs" role="listbox">
+          {batches === null && <div className="px-2 py-2 text-gray-500">Loading batches…</div>}
+          {batches !== null && named.length === 0 && (
+            <div className="px-2 py-2 text-gray-500">No other batches in stock.</div>
+          )}
+          {named.map((b) => {
+            const bExp = formatBatchExp(b.exp_date)
+            const qty = Number(b.available_qty ?? b.quantity ?? 0)
+            const selected = b.batch_no === batchNo
+            return (
+              <button
+                key={`${b.id}-${b.batch_no}`}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  setOpen(false)
+                  if (!selected) onSelect(b)
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-gray-100"
+              >
+                <CheckCircle className={`h-3 w-3 shrink-0 text-emerald-600 ${selected ? 'opacity-100' : 'opacity-0'}`} />
+                <span className="min-w-0 flex-1 truncate font-medium">{b.batch_no}</span>
+                {bExp && <span className="shrink-0 text-gray-500">Exp {bExp}</span>}
+                {Number(b.sale_price ?? 0) > 0 && (
+                  <span className="shrink-0 tabular-nums text-gray-700">{formatCurrency(Number(b.sale_price))}</span>
+                )}
+                <span className={`shrink-0 tabular-nums ${qty > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{qty}</span>
+              </button>
+            )
+          })}
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -1099,6 +1188,42 @@ export default function POSPage() {
       : roundQty(parsed, NON_WEIGHT_QTY_DECIMALS)
     updateQuantity(productId, quantity, batchNo)
     setEditingQty(null)
+  }
+
+  /**
+   * Move a cart line to another batch: takes that batch's expiry and own sale price
+   * (or the product price when it has none), and merges into an existing line for that batch.
+   */
+  const changeCartLineBatch = (item: CartItem, batch: ProductBatchStock) => {
+    const fromKey = cartLineKey(item.product.id, item.batch_no)
+    const toKey = cartLineKey(item.product.id, batch.batch_no)
+    if (fromKey === toKey) return
+    const base = products.find((p) => p.id === item.product.id) ?? item.product
+    const batchPrice = Number(batch.sale_price ?? 0)
+    const lineProduct = batchPrice > 0 ? { ...base, sale_price: batchPrice } : base
+    const existing = activeTab.cart.find((it) => cartLineKey(it.product.id, it.batch_no) === toKey)
+
+    const cart = existing
+      ? activeTab.cart
+          .filter((it) => cartLineKey(it.product.id, it.batch_no) !== fromKey)
+          .map((it) =>
+            cartLineKey(it.product.id, it.batch_no) === toKey ? repriceCartLine(it, it.quantity + item.quantity) : it
+          )
+      : activeTab.cart.map((it) =>
+          cartLineKey(it.product.id, it.batch_no) === fromKey
+            ? repriceCartLine(
+                { ...it, product: lineProduct, batch_no: batch.batch_no, exp_date: batch.exp_date ?? null },
+                it.quantity
+              )
+            : it
+        )
+    updateTab(activeTabId, { cart })
+
+    const available = Number(batch.available_qty ?? batch.quantity ?? 0)
+    const newQty = (existing?.quantity ?? 0) + item.quantity
+    if (newQty > available) {
+      notifyError(`Batch ${batch.batch_no} has only ${formatQty(available)} in stock`)
+    }
   }
 
   const removeFromCart = (productId: string, batchNo?: string) => {
@@ -3139,12 +3264,12 @@ export default function POSPage() {
                       </p>
                     </CartHoverPopover>
                     {item.product.enable_batching && (
-                      <p className="text-[10px] leading-snug text-amber-700 break-words">
-                        Batch: {item.batch_no || '—'}
-                        {item.exp_date
-                          ? ` · Exp ${new Date(item.exp_date).toLocaleDateString('en-IN')}`
-                          : ''}
-                      </p>
+                      <CartBatchSelect
+                        productId={item.product.id}
+                        batchNo={item.batch_no}
+                        expDate={item.exp_date}
+                        onSelect={(batch) => changeCartLineBatch(item, batch)}
+                      />
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
