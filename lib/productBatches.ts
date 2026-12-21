@@ -17,22 +17,34 @@ export interface ProductBatchStock {
   mrp?: number
 }
 
-/** Batches with available qty for a product, ordered FEFO. Prefers the POS cache so billing never waits on the network. */
-export async function fetchProductBatches(productId: string): Promise<ProductBatchStock[]> {
+/**
+ * Batches with available qty for a product, ordered FEFO.
+ * Default (POS): prefers the POS cache so billing never waits on the network.
+ * `live: true` (invoice forms): asks the server first and uses the cache only when offline,
+ * because the cache is only refreshed when the POS page opens and can be days old.
+ */
+export async function fetchProductBatches(
+  productId: string,
+  options: { live?: boolean } = {}
+): Promise<ProductBatchStock[]> {
   if (!productId) return []
-  const cached = await offlineStorage.getCachedBatchesForProduct(productId)
-  if (cached.length) return cached as ProductBatchStock[]
+  const fromCache = async () => (await offlineStorage.getCachedBatchesForProduct(productId)) as ProductBatchStock[]
+
+  if (!options.live) {
+    const cached = await fromCache()
+    if (cached.length) return cached
+  }
 
   try {
     const res = await apiFetch(
       `/inventory/stocks?product_id=${encodeURIComponent(productId)}&available_only=true`,
       { timeoutMs: 3000 }
     )
-    if (!res.ok) return []
+    if (!res.ok) return options.live ? fromCache() : []
     const data = await res.json()
     return Array.isArray(data) ? data : []
   } catch {
-    return []
+    return options.live ? fromCache() : []
   }
 }
 

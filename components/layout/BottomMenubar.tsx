@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, HelpCircle, Menu, Package, Plus, RefreshCw, ScanLine, Settings, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Calculator, HelpCircle, Menu, Package, Plus, RefreshCw, ScanLine, Settings, Trash2, X } from 'lucide-react'
 import { Headset } from '@phosphor-icons/react'
 import { Kbd } from '@/components/keyboard-shortcuts/Kbd'
+import CalculatorModal from '@/components/CalculatorModal'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
@@ -108,6 +109,7 @@ export default function BottomMenubar() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [calcOpen, setCalcOpen] = useState(false)
   const [piSelectedCount, setPiSelectedCount] = useState(0)
   const { prefs } = useAppearance()
   const skin = BOTTOMBAR_SKINS[prefs.bottombarDesign] ?? BOTTOMBAR_SKINS.glass
@@ -288,8 +290,26 @@ export default function BottomMenubar() {
     </div>
   )
 
+  const openCalculator = () => {
+    setMoreOpen(false)
+    setCalcOpen(true)
+  }
+
   const accountActions = (
     <>
+      <MenubarItemTooltip label="Calculator">
+        <button
+          type="button"
+          onClick={openCalculator}
+          className={cn(BAR_BTN, barBtnState(calcOpen))}
+          aria-pressed={calcOpen}
+          aria-label="Calculator"
+          title="Calculator"
+        >
+          <Calculator className="h-5 w-5 md:h-4 md:w-4" />
+          {label('Calculator')}
+        </button>
+      </MenubarItemTooltip>
       {settingsEnabled && (
         <MenubarItemTooltip label="Settings">
           <Link
@@ -335,6 +355,7 @@ export default function BottomMenubar() {
 
   return createPortal(
     <>
+      <CalculatorModal open={calcOpen} onOpenChange={setCalcOpen} />
       {moreOpen && (
         <div className="fixed inset-0 z-40 md:hidden" role="presentation">
           <button
@@ -364,7 +385,7 @@ export default function BottomMenubar() {
               <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Account
               </p>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 {settingsEnabled && (
                   <Link
                     href="/settings"
@@ -399,6 +420,14 @@ export default function BottomMenubar() {
                 >
                   <HelpCircle className={cn('h-4 w-4', panelOpen ? 'text-blue-600' : 'text-slate-500')} />
                   Shortcuts
+                </button>
+                <button
+                  type="button"
+                  onClick={openCalculator}
+                  className="flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Calculator className="h-4 w-4 text-slate-500" />
+                  Calculator
                 </button>
               </div>
             </div>

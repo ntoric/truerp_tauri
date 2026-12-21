@@ -583,7 +583,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     if (!productId) return Promise.resolve([])
     const pending = batchRequestsRef.current[productId]
     if (pending && !force) return pending
-    const req = fetchProductBatches(productId).then((batches) => {
+    const req = fetchProductBatches(productId, { live: true }).then((batches) => {
       setProductBatches((prev) => ({ ...prev, [productId]: batches }))
       return batches
     })
