@@ -7,6 +7,10 @@ export const FORM_SAVE_NEW_KEYS: ShortcutKey = ['Shift', 'Enter']
 export const POS_CHECKOUT_KEYS = FORM_SAVE_KEYS
 export const POS_CHECKOUT_PRINT_KEYS = FORM_SAVE_NEW_KEYS
 
+/** Invoice editors that handle the `pi-action:*` events (bottom bar buttons + Alt+1/2/3). */
+export const INVOICE_ITEM_ACTION_PATHS = ['/purchase-invoices/create', '/invoices/create', '/estimates/create']
+export const hasInvoiceItemActions = (pathname: string) => INVOICE_ITEM_ACTION_PATHS.includes(pathname)
+
 export type ShortcutAction =
   | 'navigate'
   | 'toggle-panel'

@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { ArrowLeft, Calculator, HelpCircle, Menu, Package, Plus, RefreshCw, ScanLine, Settings, Trash2, X } from 'lucide-react'
 import { Headset } from '@phosphor-icons/react'
 import { Kbd } from '@/components/keyboard-shortcuts/Kbd'
+import { hasInvoiceItemActions } from '@/lib/keyboardShortcuts'
 import CalculatorModal from '@/components/CalculatorModal'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
@@ -116,7 +117,8 @@ export default function BottomMenubar() {
   // Desktop-only text beside each icon (Appearance → Bottom bar → Show labels).
   const label = (text: string) =>
     prefs.bottombarLabels ? <span className="hidden text-[13px] font-medium md:inline">{text}</span> : null
-  const isPurchaseInvoiceCreate = pathname === '/purchase-invoices/create'
+  // Purchase, sales and estimate editors: Add Item / Add Row / Scan / Remove selected.
+  const isPurchaseInvoiceCreate = hasInvoiceItemActions(pathname)
 
   useEffect(() => {
     setMounted(true)

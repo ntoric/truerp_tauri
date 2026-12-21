@@ -228,6 +228,8 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   ] as InvoiceItem[])
   // Batches per product (FEFO-ordered), keyed by product id so line removal/reorder can't desync them.
   const [productBatches, setProductBatches] = useState<Record<string, ProductBatchStock[]>>({})
+  /** Edit mode: qty the saved invoice took per `product_id|batch_no` (server stock already excludes it). */
+  const [savedBatchQty, setSavedBatchQty] = useState<Record<string, number>>({})
   const batchRequestsRef = useRef<Record<string, Promise<ProductBatchStock[]>>>({})
   // Batch chosen per product in the Select Product modal, applied when the product is added.
   const [modalBatches, setModalBatches] = useState<Record<string, string>>({})
@@ -592,14 +594,42 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
   }
 
   /** Batch-tracked products get their earliest-expiry (FEFO) batch preselected; the user can change or add one. */
+  /**
+   * A product's batches with available qty net of this invoice: minus what the other lines
+   * already take from each batch, plus (when editing an invoice) what it had saved, since
+   * server stock already excludes that. `excludeIndex` is the line being edited (-1: none).
+   */
+  const batchesNetOfInvoice = (productId: string, excludeIndex: number): ProductBatchStock[] => {
+    const list = productBatches[productId] ?? []
+    const used = new Map<string, number>()
+    items.forEach((it, i) => {
+      if (i === excludeIndex || it.product_id !== productId || !it.batch_no) return
+      used.set(it.batch_no, (used.get(it.batch_no) ?? 0) + parseItemNumber(it.quantity))
+    })
+    return list.map((b) => {
+      const delta = (savedBatchQty[`${productId}|${b.batch_no}`] ?? 0) - (used.get(b.batch_no) ?? 0)
+      return delta ? { ...b, available_qty: Number(b.available_qty ?? b.quantity ?? 0) + delta } : b
+    })
+  }
+
   const applyBatchDefaults = (product: Product, lineIndex: number) => {
     void loadProductBatches(product.id).then((batches) => {
       if (!product.enable_batching) return
-      const first = batches.find((b) => b.batch_no?.trim())
-      if (!first) return
       setItems((prev) => {
         const line = prev[lineIndex]
         if (!line || line.product_id !== product.id || line.batch_no) return prev
+        // FEFO, skipping batches the invoice's other lines have already used up.
+        const named = batches.filter((b) => b.batch_no?.trim())
+        const used = new Map<string, number>()
+        prev.forEach((it, i) => {
+          if (i !== lineIndex && it.product_id === product.id && it.batch_no) {
+            used.set(it.batch_no, (used.get(it.batch_no) ?? 0) + parseItemNumber(it.quantity))
+          }
+        })
+        const remaining = (b: ProductBatchStock) =>
+          Number(b.available_qty ?? b.quantity ?? 0) + (savedBatchQty[`${product.id}|${b.batch_no}`] ?? 0) - (used.get(b.batch_no) ?? 0)
+        const first = named.find((b) => remaining(b) > 0) ?? named[0]
+        if (!first) return prev
         const copy = [...prev]
         copy[lineIndex] = applyTaxToInvoiceItem(
           {
@@ -1177,6 +1207,28 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
     setSelectedLineIndices(new Set())
   }
 
+  // Bottom menubar buttons and Alt+1/2/3 dispatch these. A ref keeps the listeners
+  // bound once while still calling the latest handlers (they close over items).
+  const itemActionsRef = useRef({ openProductModal, addItem, removeSelectedLineItems })
+  itemActionsRef.current = { openProductModal, addItem, removeSelectedLineItems }
+  useEffect(() => {
+    const handlers: Record<string, () => void> = {
+      'pi-action:add-item': () => itemActionsRef.current.openProductModal(),
+      'pi-action:add-row': () => itemActionsRef.current.addItem(),
+      'pi-action:scan-barcode': () => setBarcodeScannerEnabled(true),
+      'pi-action:remove-selected': () => itemActionsRef.current.removeSelectedLineItems(),
+    }
+    Object.entries(handlers).forEach(([name, fn]) => window.addEventListener(name, fn))
+    return () => Object.entries(handlers).forEach(([name, fn]) => window.removeEventListener(name, fn))
+  }, [])
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('pi-action:selection-changed', { detail: selectedLineIndices.size }))
+  }, [selectedLineIndices])
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent('pi-action:selection-changed', { detail: 0 }))
+  }, [])
+
   // A line with zero/negative quantity must never be saved: the backend would
   // persist it as 1 (column default), so the PDF and stock would disagree with
   // the 0 total. Shown live under each quantity field and enforced on save.
@@ -1592,6 +1644,16 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
       // Older documents store no layout: keep the business default then.
       if (invoice.pdf_template) setPdfTemplate(invoice.pdf_template)
       setCustomFieldValues(parseCustomFieldsFromInvoice(invoice.custom_fields))
+      // Estimates don't move stock; a saved invoice's lines are already out of batch stock.
+      const saved: Record<string, number> = {}
+      if (!isEstimate) {
+        for (const item of invoice.items || []) {
+          if (!item.product_id || !item.batch_no) continue
+          const key = `${item.product_id}|${item.batch_no}`
+          saved[key] = (saved[key] ?? 0) + (Number(item.quantity) || 0)
+        }
+      }
+      setSavedBatchQty(saved)
       setItems(
         (invoice.items || []).map((item: any) => {
           // Each line carries its product (preloaded by the API), so the
@@ -2151,6 +2213,9 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                   <Button type="button" variant="outline" size="sm" onClick={openProductModal}>
                     <Package className="mr-2 h-4 w-4" /> Add Item to Bill
                   </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={addItem}>
+                    <Plus className="mr-2 h-4 w-4" /> New Row
+                  </Button>
                   <BarcodeScannerInput
                     showToggle
                     enabled={barcodeScannerEnabled}
@@ -2277,7 +2342,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                             />
                             {needsBatch && (
                               <BatchPicker
-                                batches={productBatches[item.product_id] ?? []}
+                                batches={batchesNetOfInvoice(item.product_id, index)}
                                 value={item.batch_no}
                                 loading={productBatches[item.product_id] === undefined}
                                 onOpen={() => void loadProductBatches(item.product_id, true)}
@@ -2591,7 +2656,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               <div className="space-y-1">
                                 <Label className="text-xs text-gray-500">Batch</Label>
                                 <BatchPicker
-                                  batches={productBatches[item.product_id] ?? []}
+                                  batches={batchesNetOfInvoice(item.product_id, index)}
                                   value={item.batch_no}
                                   loading={productBatches[item.product_id] === undefined}
                                   onOpen={() => void loadProductBatches(item.product_id, true)}
@@ -3136,7 +3201,7 @@ export default function SaleForm({ mode = 'invoice' }: { mode?: SaleFormMode }) 
                               return (
                                 <div className="space-y-0.5">
                                   <BatchPicker
-                                    batches={batches}
+                                    batches={batchesNetOfInvoice(product.id, -1)}
                                     value={modalBatches[product.id] || ''}
                                     placeholder={product.enable_batching && named.length ? 'Auto (FEFO)' : 'Select / add'}
                                     onChange={(batchNo) => setModalBatches((prev) => ({ ...prev, [product.id]: batchNo }))}

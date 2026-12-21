@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useRouter } from 'next/navigation'
-import { KEYBOARD_SHORTCUTS, matchesShortcut } from '@/lib/keyboardShortcuts'
+import { KEYBOARD_SHORTCUTS, hasInvoiceItemActions, matchesShortcut } from '@/lib/keyboardShortcuts'
 import { usePageFeatures } from '@/hooks/usePageFeatures'
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel'
 
@@ -124,7 +124,7 @@ export function KeyboardShortcutsProvider({ children }: { children: ReactNode })
         }
 
         if (shortcut.action === 'pi-add-item' || shortcut.action === 'pi-add-row' || shortcut.action === 'pi-scan-barcode') {
-          if (typeof window !== 'undefined' && window.location.pathname === '/purchase-invoices/create') {
+          if (typeof window !== 'undefined' && hasInvoiceItemActions(window.location.pathname)) {
             event.preventDefault()
             window.dispatchEvent(new CustomEvent(`pi-action:${shortcut.action === 'pi-add-item' ? 'add-item' : shortcut.action === 'pi-add-row' ? 'add-row' : 'scan-barcode'}`))
           }

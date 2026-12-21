@@ -152,6 +152,7 @@ export default function InvoicesPage() {
   const [printTarget, setPrintTarget] = useState<PrintInvoiceTarget | null>(null)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [previewData, setPreviewData] = useState<any>(null)
+  const previewHasTax = (previewData?.items || []).some((item: any) => Number(item.tax_rate) > 0)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [showBulkCreateProducts, setShowBulkCreateProducts] = useState(false)
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set())
@@ -984,7 +985,7 @@ export default function InvoicesPage() {
                             <th className="px-3 py-2 font-medium text-right">Qty</th>
                             <th className="px-3 py-2 font-medium text-right">Rate</th>
                             <th className="px-3 py-2 font-medium text-right">Disc%</th>
-                            <th className="px-3 py-2 font-medium text-right">Tax%</th>
+                            {previewHasTax && <th className="px-3 py-2 font-medium text-right">Tax%</th>}
                             <th className="px-3 py-2 font-medium text-right">Amount</th>
                           </tr>
                         </thead>
@@ -995,13 +996,13 @@ export default function InvoicesPage() {
                               <td className="px-3 py-2 text-right">{item.quantity} {item.unit}</td>
                               <td className="px-3 py-2 text-right">{formatCurrency(item.unit_price)}</td>
                               <td className="px-3 py-2 text-right">{item.discount || 0}%</td>
-                              <td className="px-3 py-2 text-right">{item.tax_rate || 0}%</td>
+                              {previewHasTax && <td className="px-3 py-2 text-right">{item.tax_rate || 0}%</td>}
                               <td className="px-3 py-2 text-right font-medium">{formatCurrency(item.total)}</td>
                             </tr>
                           ))}
                           {(previewData.items || []).length === 0 && (
                             <tr>
-                              <td colSpan={6} className="px-3 py-4 text-center text-gray-500">No items</td>
+                              <td colSpan={previewHasTax ? 6 : 5} className="px-3 py-4 text-center text-gray-500">No items</td>
                             </tr>
                           )}
                         </tbody>
