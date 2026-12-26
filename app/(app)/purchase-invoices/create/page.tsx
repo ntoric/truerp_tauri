@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn, formatCurrency, asArray } from '@/lib/utils'
+import { topLevelCategories, type ProductCategoryRow } from '@/lib/productCategories'
 import { pickDefaultCategoryName } from '@/lib/defaultCategories'
 import { isDefaultVendorName, pickDefaultVendor, DEFAULT_VENDOR_NAME } from '@/lib/defaultVendor'
 import { exclusiveUnitPrice, limitDecimalInput, parseItemNumber, parseMoney, productPurchaseUnitPrice, productTaxRate, isProductGstEnabled } from '@/lib/numbers'
@@ -469,7 +470,7 @@ export default function CreatePurchaseInvoicePage() {
       }
       if (categoriesRes.ok) {
         const categoryData = await categoriesRes.json()
-        asArray<{ name?: string }>(categoryData).forEach((cat) => {
+        topLevelCategories(asArray<ProductCategoryRow>(categoryData)).forEach((cat) => {
           if (cat.name) categoryNames.add(cat.name)
         })
       }

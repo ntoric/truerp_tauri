@@ -27,6 +27,8 @@ import PremiumEmpty from '@/components/ui/premium-empty'
 import { FieldError } from '@/components/ui/field-error'
 import { useFormErrors } from '@/hooks/useFormErrors'
 import { asArray, cn, skuFromProductName } from '@/lib/utils'
+import SubCategoryField from '@/components/SubCategoryField'
+import { categoryNameOptions, productCategoryLabel, subCategoriesOf, topLevelCategories } from '@/lib/productCategories'
 import { DEFAULT_CATEGORY_NAME, pickDefaultCategoryName } from '@/lib/defaultCategories'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { accountingExportDateStamp, downloadBlob } from '@/lib/accountingExport'
@@ -67,6 +69,7 @@ interface Category {
   id: string
   name: string
   description?: string
+  parent_id?: string | null
 }
 
 const UNIT_OPTIONS = [
@@ -95,6 +98,7 @@ interface Product {
   item_code?: string
   plu?: string
   category: string
+  sub_category?: string
   purchase_price: number
   sale_price: number
   mrp?: number
@@ -185,6 +189,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all')
   const [selectedUnit, setSelectedUnit] = useState<string>('all')
   const [units, setUnits] = useState<string[]>([])
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -230,6 +235,7 @@ export default function ProductsPage() {
     item_code: '',
     plu: '',
     category: DEFAULT_CATEGORY_NAME,
+    sub_category: '',
     unit: 'PCS',
     purchase_price: 0,
     sale_price: 0,
@@ -268,7 +274,7 @@ export default function ProductsPage() {
   }, [searchParams, router])
   useEffect(() => { if (!authLoading && user) fetchBusinessSettings() }, [authLoading, user])
   useEffect(() => { if (!authLoading && user) fetchUnits() }, [authLoading, user])
-  useEffect(() => { if (!authLoading && user) fetchProducts() }, [authLoading, user, selectedCategory, selectedUnit, debouncedSearch, page, sortKey, sortDir])
+  useEffect(() => { if (!authLoading && user) fetchProducts() }, [authLoading, user, selectedCategory, selectedSubCategory, selectedUnit, debouncedSearch, page, sortKey, sortDir])
 
   // Debounce the search box so each keystroke doesn't hit the API.
   useEffect(() => {
@@ -307,7 +313,7 @@ export default function ProductsPage() {
       if (res.ok) {
         const data = asArray<Category>(await res.json())
         setCategories(data)
-        const defaultName = pickDefaultCategoryName(data)
+        const defaultName = pickDefaultCategoryName(topLevelCategories(data))
         setNewItem((prev) =>
           !prev.category || prev.category === DEFAULT_CATEGORY_NAME
             ? { ...prev, category: defaultName }
@@ -348,7 +354,7 @@ export default function ProductsPage() {
       if (res.ok) {
         const created = await res.json()
         setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
-        updateNewItem({ category: created.name }, 'category')
+        updateNewItem({ category: created.name, sub_category: '' }, 'category')
         setNewCategory({ name: '', description: '' })
         setShowAddCategoryModal(false)
         showSuccessToast('Category created')
@@ -386,6 +392,7 @@ export default function ProductsPage() {
     try {
       const params = new URLSearchParams()
       if (selectedCategory && selectedCategory !== 'all') params.append('category', selectedCategory)
+      if (selectedSubCategory !== 'all') params.append('sub_category', selectedSubCategory)
       if (selectedUnit && selectedUnit !== 'all') params.append('unit', selectedUnit)
       if (debouncedSearch) params.append('search', debouncedSearch)
       if (sortKey) {
@@ -551,6 +558,7 @@ export default function ProductsPage() {
         update(10, 'Fetching products…')
         const params = new URLSearchParams()
         if (selectedCategory && selectedCategory !== 'all') params.append('category', selectedCategory)
+        if (selectedSubCategory !== 'all') params.append('sub_category', selectedSubCategory)
         if (selectedUnit && selectedUnit !== 'all') params.append('unit', selectedUnit)
         if (debouncedSearch) params.append('search', debouncedSearch)
         const res = await apiFetch(`/products/export/csv?${params.toString()}`)
@@ -578,6 +586,7 @@ export default function ProductsPage() {
         update(10, 'Fetching products…')
         const params = new URLSearchParams()
         if (selectedCategory && selectedCategory !== 'all') params.append('category', selectedCategory)
+        if (selectedSubCategory !== 'all') params.append('sub_category', selectedSubCategory)
         if (selectedUnit && selectedUnit !== 'all') params.append('unit', selectedUnit)
         if (debouncedSearch) params.append('search', debouncedSearch)
         const res = await apiFetch(`/products/export/excel?${params.toString()}`)
@@ -853,7 +862,8 @@ export default function ProductsPage() {
     sku: '',
     item_code: '',
     plu: '',
-    category: pickDefaultCategoryName(categories),
+    category: pickDefaultCategoryName(topLevelCategories(categories)),
+    sub_category: '',
     unit: 'PCS',
     purchase_price: 0,
     sale_price: 0,
@@ -871,6 +881,8 @@ export default function ProductsPage() {
     purchase_price_with_tax: true,
     image_url: '',
   }
+
+  const filterSubCategories = selectedCategory === 'all' ? [] : subCategoriesOf(categories, selectedCategory)
 
   const handleCreateItem = async () => {
     if (!validateRequired({ name: newItem.name }, { name: 'Product name' })) {
@@ -1023,8 +1035,8 @@ export default function ProductsPage() {
                       <Label htmlFor="category">Category</Label>
                       <SearchableSelect
                         value={newItem.category}
-                        onValueChange={(value) => updateNewItem({ category: value }, 'category')}
-                        options={categories.map((cat) => ({ value: cat.name, label: cat.name }))}
+                        onValueChange={(value) => updateNewItem((prev) => ({ ...prev, category: value, sub_category: value === prev.category ? prev.sub_category : '' }), 'category')}
+                        options={categoryNameOptions(topLevelCategories(categories), newItem.category)}
                         placeholder="Select category"
                         searchPlaceholder="Search categories..."
                         emptyMessage="No categories found"
@@ -1034,6 +1046,15 @@ export default function ProductsPage() {
                       />
                       <FieldError message={fieldErrors.category} />
                     </div>
+
+                    <SubCategoryField
+                      categories={categories}
+                      category={newItem.category}
+                      value={newItem.sub_category}
+                      onChange={(name) => updateNewItem({ sub_category: name }, 'sub_category')}
+                      onCreated={(created) => setCategories((prev) => [...prev, created])}
+                      error={fieldErrors.sub_category}
+                    />
                     
                     <div className="space-y-2">
                       <Label htmlFor="name">Product Name *</Label>
@@ -1417,17 +1438,30 @@ export default function ProductsPage() {
                   className="pl-9"
                 />
               </div>
-              <Select value={selectedCategory} onValueChange={(value) => { setSelectedCategory(value); setPage(1) }}>
+              <Select value={selectedCategory} onValueChange={(value) => { setSelectedCategory(value); setSelectedSubCategory('all'); setPage(1) }}>
                 <SelectTrigger className="w-full sm:w-[200px]">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
-                  {categories.map((cat) => (
+                  {topLevelCategories(categories).map((cat) => (
                     <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {filterSubCategories.length > 0 && (
+                <Select value={selectedSubCategory} onValueChange={(value) => { setSelectedSubCategory(value); setPage(1) }}>
+                  <SelectTrigger className="w-full sm:w-[200px]" aria-label="Sub-category filter">
+                    <SelectValue placeholder="All Sub-categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Sub-categories</SelectItem>
+                    {filterSubCategories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Select value={selectedUnit} onValueChange={(value) => { setSelectedUnit(value); setPage(1) }}>
                 <SelectTrigger className="w-full sm:w-[180px]">
                   <SelectValue placeholder="All Units" />
@@ -1505,7 +1539,7 @@ export default function ProductsPage() {
                       </button>
                     </TableCell>
                     <TableCell>{p.sku}</TableCell>
-                    <TableCell>{p.category}</TableCell>
+                    <TableCell>{productCategoryLabel(p)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(p.sale_price)}</TableCell>
                     <Allow any="products.cost_price"><TableCell className="text-right">{formatCurrency(p.purchase_price)}</TableCell></Allow>
                     <TableCell className="text-right">
@@ -1745,7 +1779,7 @@ export default function ProductsPage() {
                   {previewProduct.item_code && (
                     <p className="text-sm text-gray-600">Item code: {previewProduct.item_code}</p>
                   )}
-                  <p className="text-sm text-gray-600">Category: {previewProduct.category}</p>
+                  <p className="text-sm text-gray-600">Category: {productCategoryLabel(previewProduct)}</p>
                   <div className="flex gap-4 mt-2">
                     <div>
                       <p className="text-xs text-gray-500">Sale Price</p>

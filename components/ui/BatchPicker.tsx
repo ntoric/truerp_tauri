@@ -27,8 +27,8 @@ function formatExp(exp?: string | null) {
 }
 
 /**
- * Combobox for an invoice line's batch: pick an existing batch (shows expiry and
- * available qty) or type a batch number that isn't in stock yet and add it.
+ * Combobox for an invoice line's batch: pick an existing batch (shows warehouse,
+ * expiry and available qty) or type a batch number that isn't in stock yet and add it.
  */
 export function BatchPicker({ batches, value, onChange, onOpen, loading, placeholder = 'Batch', className }: BatchPickerProps) {
   const [open, setOpen] = React.useState(false)
@@ -145,7 +145,14 @@ export function BatchPicker({ batches, value, onChange, onOpen, loading, placeho
                 )}
               >
                 <Check className={cn('h-3 w-3 shrink-0', b.batch_no === value ? 'opacity-100' : 'opacity-0')} />
-                <span className="min-w-0 flex-1 truncate font-medium">{b.batch_no}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{b.batch_no}</span>
+                  {b.outlet_name && (
+                    <span className="block truncate text-[10px] leading-tight text-gray-500" title={b.outlet_name}>
+                      {b.outlet_name}
+                    </span>
+                  )}
+                </span>
                 {bExp && <span className="shrink-0 text-gray-500">Exp {bExp}</span>}
                 {Number(b.sale_price ?? 0) > 0 && (
                   <span className="shrink-0 tabular-nums text-gray-700">₹{Number(b.sale_price).toFixed(2)}</span>

@@ -5,6 +5,7 @@ import Allow from '@/components/Allow'
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { useStatsDefaultOpen } from '@/hooks/useAppearance'
 import { useRouter } from 'next/navigation'
+import { subCategoriesOf, topLevelCategories } from '@/lib/productCategories'
 import { apiFetch, useAuth } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
@@ -51,6 +52,7 @@ interface Category {
   id: string
   name: string
   description?: string
+  parent_id?: string | null
 }
 
 interface StockBalance {
@@ -326,6 +328,7 @@ export default function InventoryPage() {
   const [debouncedProductSearch, setDebouncedProductSearch] = useState('')
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
+  const [subCategoryFilter, setSubCategoryFilter] = useState<string>('all')
   const [approvingEntryId, setApprovingEntryId] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [showStats, setShowStats] = useStatsDefaultOpen()
@@ -394,11 +397,11 @@ export default function InventoryPage() {
 
   // Each tab fetches its own page of data when opened and when its
   // filters/page change while it is active.
-  useEffect(() => { if (!authLoading && user && activeTab === 'balance') fetchBalance() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, balancePage])
-  useEffect(() => { if (!authLoading && user && activeTab === 'entries') fetchEntries() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, entryApprovalFilter, entryTypeFilter, dateRange, entriesPage])
-  useEffect(() => { if (!authLoading && user && activeTab === 'stocks') fetchStocks() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, stocksPage])
+  useEffect(() => { if (!authLoading && user && activeTab === 'balance') fetchBalance() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, subCategoryFilter, balancePage])
+  useEffect(() => { if (!authLoading && user && activeTab === 'entries') fetchEntries() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, subCategoryFilter, entryApprovalFilter, entryTypeFilter, dateRange, entriesPage])
+  useEffect(() => { if (!authLoading && user && activeTab === 'stocks') fetchStocks() }, [authLoading, user, activeTab, debouncedProductSearch, categoryFilter, subCategoryFilter, stocksPage])
   useEffect(() => { if (!authLoading && user && activeTab === 'transfers') fetchTransfers() }, [authLoading, user, activeTab, dateRange, transfersPage])
-  useEffect(() => { if (!authLoading && user && activeTab === 'low-stock') fetchLowStock() }, [authLoading, user, activeTab, categoryFilter, lowStockPage])
+  useEffect(() => { if (!authLoading && user && activeTab === 'low-stock') fetchLowStock() }, [authLoading, user, activeTab, categoryFilter, subCategoryFilter, lowStockPage])
 
   // Debounce the shared product search so each keystroke doesn't hit the API.
   useEffect(() => {
@@ -500,6 +503,7 @@ export default function InventoryPage() {
       const params = new URLSearchParams()
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', String(balancePage))
       params.append('per_page', String(pageSize))
       const res = await apiFetch(`/inventory/balance?${params.toString()}`)
@@ -525,6 +529,7 @@ export default function InventoryPage() {
     try {
       const params = new URLSearchParams()
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', String(lowStockPage))
       params.append('per_page', String(pageSize))
       const res = await apiFetch(`/inventory/alerts/low-stock?${params.toString()}`)
@@ -554,6 +559,7 @@ export default function InventoryPage() {
       if (entryTypeFilter !== 'all') params.append('entry_type', entryTypeFilter)
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', String(entriesPage))
       params.append('per_page', String(pageSize))
       const res = await apiFetch(`/inventory/entries?${params.toString()}`)
@@ -580,6 +586,7 @@ export default function InventoryPage() {
       const params = new URLSearchParams()
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', String(stocksPage))
       params.append('per_page', String(pageSize))
       const res = await apiFetch(`/inventory/stocks?${params.toString()}`)
@@ -1336,6 +1343,7 @@ export default function InventoryPage() {
       const params = new URLSearchParams()
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', '1')
       params.append('per_page', '0')
       const res = await apiFetch(`/inventory/balance?${params.toString()}`, { timeoutMs: 30000 })
@@ -1371,6 +1379,7 @@ export default function InventoryPage() {
       if (entryTypeFilter !== 'all') params.append('entry_type', entryTypeFilter)
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', '1')
       params.append('per_page', '0')
       const res = await apiFetch(`/inventory/entries?${params.toString()}`, { timeoutMs: 30000 })
@@ -1440,6 +1449,7 @@ export default function InventoryPage() {
       const params = new URLSearchParams()
       if (debouncedProductSearch) params.append('search', debouncedProductSearch)
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', '1')
       params.append('per_page', '0')
       const res = await apiFetch(`/inventory/stocks?${params.toString()}`, { timeoutMs: 30000 })
@@ -1476,6 +1486,7 @@ export default function InventoryPage() {
       // per_page=0 returns every matching row for the export.
       const params = new URLSearchParams()
       if (categoryFilter !== 'all') params.append('category', categoryFilter)
+      if (subCategoryFilter !== 'all') params.append('sub_category', subCategoryFilter)
       params.append('page', '1')
       params.append('per_page', '0')
       const res = await apiFetch(`/inventory/alerts/low-stock?${params.toString()}`, { timeoutMs: 30000 })
@@ -1521,15 +1532,22 @@ export default function InventoryPage() {
     </div>
   )
 
+  const resetCategoryPages = () => {
+    setBalancePage(1)
+    setEntriesPage(1)
+    setStocksPage(1)
+    setLowStockPage(1)
+  }
+  const filterSubCategories = categoryFilter === 'all' ? [] : subCategoriesOf(categories, categoryFilter)
+
   const categorySelect = (
+    <>
     <Select
       value={categoryFilter}
       onValueChange={(value) => {
         setCategoryFilter(value)
-        setBalancePage(1)
-        setEntriesPage(1)
-        setStocksPage(1)
-        setLowStockPage(1)
+        setSubCategoryFilter('all')
+        resetCategoryPages()
       }}
     >
       <SelectTrigger className="w-full sm:w-[180px]" aria-label="Category filter">
@@ -1537,11 +1555,25 @@ export default function InventoryPage() {
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all">All Categories</SelectItem>
-        {categories.map((cat) => (
+        {topLevelCategories(categories).map((cat) => (
           <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
         ))}
       </SelectContent>
     </Select>
+    {filterSubCategories.length > 0 && (
+      <Select value={subCategoryFilter} onValueChange={(value) => { setSubCategoryFilter(value); resetCategoryPages() }}>
+        <SelectTrigger className="w-full sm:w-[180px]" aria-label="Sub-category filter">
+          <SelectValue placeholder="All Sub-categories" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Sub-categories</SelectItem>
+          {filterSubCategories.map((cat) => (
+            <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )}
+    </>
   )
 
   if (authLoading) {

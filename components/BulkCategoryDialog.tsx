@@ -6,6 +6,7 @@ import { useFormErrors } from '@/hooks/useFormErrors'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
@@ -51,6 +52,8 @@ interface BulkCategoryDialogProps {
   endpoint: string
   title: string
   placeholder: string
+  /** Categories the new ones can be added under; omit for a flat list. */
+  parents?: { id: string; name: string }[]
   /** Called after at least one category was created. */
   onCreated: () => void
 }
@@ -61,11 +64,13 @@ export default function BulkCategoryDialog({
   endpoint,
   title,
   placeholder,
+  parents,
   onCreated,
 }: BulkCategoryDialogProps) {
   const { handleApiError } = useFormErrors()
   const [text, setText] = useState('')
   const [active, setActive] = useState(true)
+  const [parentId, setParentId] = useState('')
   const [saving, setSaving] = useState(false)
   const [skipped, setSkipped] = useState<BulkSkip[]>([])
   const rows = parseBulkCategories(text)
@@ -76,6 +81,7 @@ export default function BulkCategoryDialog({
     if (!open) return
     setText('')
     setActive(true)
+    setParentId('')
     setSkipped([])
   }, [open])
 
@@ -99,7 +105,11 @@ export default function BulkCategoryDialog({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          categories: rows.map((row) => ({ ...row, is_active: active })),
+          categories: rows.map((row) => ({
+            ...row,
+            is_active: active,
+            ...(parentId ? { parent_id: parentId } : {}),
+          })),
         }),
       })
       if (!res.ok) {
@@ -134,6 +144,20 @@ export default function BulkCategoryDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
+          {parents && (
+            <div className="space-y-2">
+              <Label>Parent category</Label>
+              <SearchableSelect
+                value={parentId}
+                onValueChange={setParentId}
+                options={parents.map((p) => ({ value: p.id, label: p.name }))}
+                placeholder="None (top-level categories)"
+                searchPlaceholder="Search categories..."
+                emptyMessage="No categories found"
+                clearable
+              />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="bulk-categories">Categories</Label>
             <Textarea

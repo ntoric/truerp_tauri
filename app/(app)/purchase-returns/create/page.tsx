@@ -3,6 +3,7 @@
 import Allow from '@/components/Allow'
 import { useEffect, useState, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { topLevelCategories, type ProductCategoryRow } from '@/lib/productCategories'
 import { apiFetch } from '@/hooks/useAuth'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageSkeleton, { FormPageSkeleton } from '@/components/layout/PageSkeleton'
@@ -207,9 +208,9 @@ export default function CreatePurchaseReturnPage() {
           const data = await res.json()
           const list = Array.isArray(data) ? data : data.categories || []
           setCategories(
-            list
-              .filter((c: { name: string; is_active?: boolean }) => c.is_active !== false)
-              .map((c: { name: string }) => c.name)
+            topLevelCategories(list as ProductCategoryRow[])
+              .filter((c) => c.is_active !== false)
+              .map((c) => c.name)
           )
         } catch {
           /* keep the category filter empty on failure */

@@ -31,7 +31,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, Pencil, Trash2, FileText, Power, MoreVertical, Download, Search, Tags, ListPlus } from 'lucide-react'
+import { Plus, Pencil, Trash2, FileText, Power, MoreVertical, Download, Search, Tags, ListPlus, CornerDownRight } from 'lucide-react'
 import PremiumEmpty from '@/components/ui/premium-empty'
 import { accountingExportDateStamp, downloadCsv } from '@/lib/accountingExport'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -45,16 +45,21 @@ import PaginationControls from '@/components/ui/pagination-controls'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import PageHeaderActions from '@/components/layout/PageHeaderActions'
 import BrandLoader from '@/components/BrandLoader'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import BulkCategoryDialog from '@/components/BulkCategoryDialog'
 
 interface Category {
   id: string
   name: string
   description: string
+  parent_id?: string | null
+  parent?: { id: string; name: string } | null
   is_active: boolean
   created_at: string
   updated_at: string
 }
+
+const emptyForm = { name: '', description: '', parent_id: '', is_active: true }
 
 export default function CategoriesPage() {
   const { user, loading: authLoading } = useAuth()
@@ -66,6 +71,7 @@ export default function CategoriesPage() {
   } = useFormErrors()
   const { confirm, confirmDialog } = useConfirmDialog()
   const [categories, setCategories] = useState<Category[]>([])
+  const [parentOptions, setParentOptions] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [showDraftsModal, setShowDraftsModal] = useState(false)
@@ -73,7 +79,7 @@ export default function CategoriesPage() {
   const [loadingDraft, setLoadingDraft] = useState(false)
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set())
-  const [formData, setFormData] = useState({ name: '', description: '', is_active: true })
+  const [formData, setFormData] = useState(emptyForm)
   const [isBulkOpen, setIsBulkOpen] = useState(false)
 
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -99,9 +105,17 @@ export default function CategoriesPage() {
   }, [searchQuery])
   useEffect(() => { if (showDraftsModal && user) fetchDrafts() }, [showDraftsModal, user])
 
-  const fetchCategories = async () => {
+  const fetchParentOptions = async () => {
     try {
-      const params = new URLSearchParams({ page: String(page), per_page: String(pageSize) })
+      const res = await apiFetch('/categories?parent_id=none')
+      if (res.ok) setParentOptions(asArray<Category>(await res.json()))
+    } catch (err) { console.error(err) }
+  }
+
+  const fetchCategories = async () => {
+    void fetchParentOptions()
+    try {
+      const params = new URLSearchParams({ page: String(page), per_page: String(pageSize), sort: 'tree' })
       if (debouncedSearch) params.append('search', debouncedSearch)
       const res = await apiFetch(`/categories?${params}`)
       if (res.ok) {
@@ -129,8 +143,8 @@ export default function CategoriesPage() {
       if (!(await confirm({
         title: enabling ? 'Enable category?' : 'Disable category?',
         description: enabling
-          ? 'Enable this category? This will also enable all products in this category.'
-          : 'Disable this category? This will also disable all products in this category.',
+          ? 'Enable this category? This will also enable its sub-categories and all products in it.'
+          : 'Disable this category? This will also disable its sub-categories and all products in it.',
         confirmLabel: enabling ? 'Enable' : 'Disable',
         variant: 'default',
       }))) return
@@ -141,12 +155,12 @@ export default function CategoriesPage() {
       const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ ...formData, parent_id: formData.parent_id || null })
       })
       if (res.ok) {
         setIsDialogOpen(false)
         setEditingCategory(null)
-        setFormData({ name: '', description: '', is_active: true })
+        setFormData(emptyForm)
         fetchCategories()
       } else {
         await handleApiError(res)
@@ -156,7 +170,13 @@ export default function CategoriesPage() {
 
   const handleEdit = (cat: Category) => {
     setEditingCategory(cat)
-    setFormData({ name: cat.name, description: cat.description, is_active: cat.is_active })
+    setFormData({ name: cat.name, description: cat.description, parent_id: cat.parent_id || '', is_active: cat.is_active })
+    setIsDialogOpen(true)
+  }
+
+  const openAddDialog = (parentId = '') => {
+    setEditingCategory(null)
+    setFormData({ ...emptyForm, parent_id: parentId })
     setIsDialogOpen(true)
   }
 
@@ -169,6 +189,8 @@ export default function CategoriesPage() {
       const res = await apiFetch(`/categories/${id}`, { method: 'DELETE' })
       if (res.ok) {
         fetchCategories()
+      } else {
+        await handleApiError(res)
       }
     } catch (err) { console.error(err) }
   }
@@ -209,7 +231,7 @@ export default function CategoriesPage() {
       if (res.ok) {
         const d = await res.json()
         const draftData = JSON.parse(d.data)
-        setFormData(draftData)
+        setFormData({ ...emptyForm, ...draftData })
         setShowDraftsModal(false)
         setIsDialogOpen(true)
       }
@@ -234,8 +256,8 @@ export default function CategoriesPage() {
     if (!(await confirm({
       title: enabling ? 'Disable category?' : 'Enable category?',
       description: enabling
-        ? 'Are you sure you want to disable this category? This will also disable all products in this category.'
-        : 'Are you sure you want to enable this category? This will also enable all products in this category.',
+        ? 'Are you sure you want to disable this category? This will also disable its sub-categories and all products in it.'
+        : 'Are you sure you want to enable this category? This will also enable its sub-categories and all products in it.',
       confirmLabel: enabling ? 'Disable' : 'Enable',
       variant: 'default',
     }))) return
@@ -246,6 +268,7 @@ export default function CategoriesPage() {
         body: JSON.stringify({
           name: category.name,
           description: category.description,
+          parent_id: category.parent_id || null,
           is_active: !category.is_active
         })
       })
@@ -259,7 +282,7 @@ export default function CategoriesPage() {
     // The paginated fetch only holds the current page; exports need every row.
     let allCategories: Category[] = []
     try {
-      const res = await apiFetch('/categories')
+      const res = await apiFetch('/categories?sort=tree')
       if (res.ok) allCategories = asArray<Category>(await res.json())
     } catch (err) { console.error(err) }
     const exportList =
@@ -271,9 +294,10 @@ export default function CategoriesPage() {
       return
     }
     const rows: (string | number)[][] = [
-      ['Name', 'Description', 'Status', 'Created', 'Last Modified'],
+      ['Name', 'Parent Category', 'Description', 'Status', 'Created', 'Last Modified'],
       ...exportList.map((cat) => [
         cat.name,
+        cat.parent?.name || '',
         cat.description || '',
         cat.is_active ? 'Active' : 'Inactive',
         cat.created_at ? formatDate(cat.created_at) : '',
@@ -325,6 +349,8 @@ export default function CategoriesPage() {
       if (res.ok) {
         setSelectedCategories(new Set())
         fetchCategories()
+      } else {
+        await handleApiError(res)
       }
     } catch (err) {
       console.error(err)
@@ -383,7 +409,7 @@ export default function CategoriesPage() {
             <Allow any="categories.manage"><Button variant="outline" onClick={() => setIsBulkOpen(true)}>
               <ListPlus className="mr-2 h-4 w-4" /> Bulk Add
             </Button></Allow>
-            <Allow any="categories.manage"><Button onClick={() => { setEditingCategory(null); setFormData({ name: '', description: '', is_active: true }); setIsDialogOpen(true) }}>
+            <Allow any="categories.manage"><Button onClick={() => openAddDialog()}>
               <Plus className="mr-2 h-4 w-4" /> Add Category
             </Button></Allow>
           </PageHeaderActions>
@@ -442,7 +468,19 @@ export default function CategoriesPage() {
                         onCheckedChange={() => handleSelectCategory(cat.id)}
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{cat.name}</TableCell>
+                    <TableCell className="font-medium">
+                      {cat.parent ? (
+                        <span className="flex items-center gap-1.5 pl-5">
+                          <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                          <span>
+                            {cat.name}
+                            <span className="block text-xs font-normal text-gray-500">in {cat.parent.name}</span>
+                          </span>
+                        </span>
+                      ) : (
+                        cat.name
+                      )}
+                    </TableCell>
                     <TableCell>{cat.description}</TableCell>
                     <TableCell>
                       <StatusBadge status={cat.is_active ? 'active' : 'inactive'} />
@@ -465,6 +503,12 @@ export default function CategoriesPage() {
                             <Pencil className="mr-2 h-4 w-4" />
                             Edit
                           </DropdownMenuItem></Allow>
+                          {!cat.parent && (
+                            <Allow any="categories.manage"><DropdownMenuItem onClick={() => openAddDialog(cat.id)}>
+                              <Plus className="mr-2 h-4 w-4" />
+                              Add Sub-category
+                            </DropdownMenuItem></Allow>
+                          )}
                           <Allow any="categories.manage"><DropdownMenuItem onClick={() => handleToggleActive(cat.id, cat.is_active)}>
                             <Power className="mr-2 h-4 w-4" />
                             {cat.is_active ? 'Disable' : 'Enable'}
@@ -519,6 +563,21 @@ export default function CategoriesPage() {
                 <FieldError message={fieldErrors.name} />
               </div>
               <div className="space-y-2">
+                <Label>Parent category</Label>
+                <SearchableSelect
+                  value={formData.parent_id}
+                  onValueChange={(value) => setFormData({ ...formData, parent_id: value })}
+                  options={parentOptions
+                    .filter((c) => c.id !== editingCategory?.id)
+                    .map((c) => ({ value: c.id, label: c.name }))}
+                  placeholder="None (top-level category)"
+                  searchPlaceholder="Search categories..."
+                  emptyMessage="No categories found"
+                  clearable
+                />
+                <p className="text-xs text-gray-500">Choose a parent to make this a sub-category.</p>
+              </div>
+              <div className="space-y-2">
                 <Label>Description</Label>
                 <Input value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Description" />
               </div>
@@ -545,6 +604,7 @@ export default function CategoriesPage() {
           endpoint="/categories/bulk/create"
           title="Bulk Add Categories"
           placeholder={'Snacks\nBeverages | Soft drinks and juices\nDairy | Milk, curd, paneer'}
+          parents={parentOptions}
           onCreated={fetchCategories}
         />
 

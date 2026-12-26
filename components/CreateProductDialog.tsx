@@ -16,6 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { FieldError } from '@/components/ui/field-error'
 import { useFormErrors } from '@/hooks/useFormErrors'
 import { asArray, cn, skuFromProductName } from '@/lib/utils'
+import SubCategoryField from '@/components/SubCategoryField'
+import { categoryNameOptions, topLevelCategories } from '@/lib/productCategories'
 import { DEFAULT_CATEGORY_NAME, pickDefaultCategoryName } from '@/lib/defaultCategories'
 import { notifySuccess } from '@/lib/notify'
 import ProductImageField from '@/components/ProductImageField'
@@ -53,6 +55,7 @@ interface Category {
   id: string
   name: string
   description?: string
+  parent_id?: string | null
 }
 
 function normalizeProductForm(
@@ -74,6 +77,7 @@ export type ProductFormState = {
   item_code: string
   plu: string
   category: string
+  sub_category: string
   unit: string
   purchase_price: number
   sale_price: number
@@ -98,6 +102,7 @@ const emptyProductForm = (): ProductFormState => ({
   item_code: '',
   plu: '',
   category: DEFAULT_CATEGORY_NAME,
+  sub_category: '',
   unit: 'PCS',
   purchase_price: 0,
   sale_price: 0,
@@ -189,9 +194,9 @@ export default function CreateProductDialog({
         ])
         if (cancelled) return
         if (catRes.ok) {
-          const cats = asArray(await catRes.json())
+          const cats = asArray<Category>(await catRes.json())
           setCategories(cats)
-          const defaultName = pickDefaultCategoryName(cats)
+          const defaultName = pickDefaultCategoryName(topLevelCategories(cats))
           setNewItem((prev) => {
             if (initialValues?.category) return prev
             if (!prev.category || prev.category === DEFAULT_CATEGORY_NAME) {
@@ -380,7 +385,7 @@ export default function CreateProductDialog({
       if (res.ok) {
         const created = await res.json()
         setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
-        updateNewItem({ category: created.name }, 'category')
+        updateNewItem({ category: created.name, sub_category: '' }, 'category')
         setNewCategory({ name: '', description: '' })
         setShowAddCategoryModal(false)
         showSuccessToast('Category created')
@@ -482,8 +487,8 @@ export default function CreateProductDialog({
                 <Label htmlFor="create_category">Category</Label>
                 <SearchableSelect
                   value={newItem.category}
-                  onValueChange={(value) => updateNewItem({ category: value }, 'category')}
-                  options={categories.map((cat) => ({ value: cat.name, label: cat.name }))}
+                  onValueChange={(value) => updateNewItem((prev) => ({ ...prev, category: value, sub_category: value === prev.category ? prev.sub_category : '' }), 'category')}
+                  options={categoryNameOptions(topLevelCategories(categories), newItem.category)}
                   placeholder="Select category"
                   searchPlaceholder="Search categories..."
                   emptyMessage="No categories found"
@@ -493,6 +498,15 @@ export default function CreateProductDialog({
                 />
                 <FieldError message={fieldErrors.category} />
               </div>
+
+              <SubCategoryField
+                categories={categories}
+                category={newItem.category}
+                value={newItem.sub_category}
+                onChange={(name) => updateNewItem({ sub_category: name }, 'sub_category')}
+                onCreated={(created) => setCategories((prev) => [...prev, created])}
+                error={fieldErrors.sub_category}
+              />
 
               <div className="space-y-2">
                 <Label htmlFor="create_name">Product Name *</Label>

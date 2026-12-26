@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { topLevelCategories, type ProductCategoryRow } from '@/lib/productCategories'
 import { apiFetch } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -117,8 +118,8 @@ export default function PromotionsManager({ canEdit }: { canEdit: boolean }) {
         const res = await apiFetch('/categories')
         if (!res.ok) return
         const data = await res.json()
-        const list: Array<{ name?: string }> = Array.isArray(data) ? data : data?.categories || []
-        setCategories(list.map((c) => String(c.name || '')).filter(Boolean))
+        const list: ProductCategoryRow[] = Array.isArray(data) ? data : data?.categories || []
+        setCategories(topLevelCategories(list).map((c) => String(c.name || '')).filter(Boolean))
       } catch {
         /* optional */
       }

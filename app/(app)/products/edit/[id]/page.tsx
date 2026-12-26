@@ -22,6 +22,8 @@ import { Save, Search } from 'lucide-react'
 import { FieldError } from '@/components/ui/field-error'
 import { useFormErrors } from '@/hooks/useFormErrors'
 import ProductImageField from '@/components/ProductImageField'
+import SubCategoryField from '@/components/SubCategoryField'
+import { categoryNameOptions, topLevelCategories } from '@/lib/productCategories'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { cn } from '@/lib/utils'
 import {
@@ -39,6 +41,7 @@ interface Product {
   item_code: string
   plu: string
   category: string
+  sub_category: string
   purchase_price: number
   sale_price: number
   mrp: number
@@ -61,6 +64,7 @@ interface Product {
 interface Category {
   id: string
   name: string
+  parent_id?: string | null
 }
 
 export default function EditProductPage() {
@@ -107,6 +111,7 @@ export default function EditProductPage() {
     item_code: '',
     plu: '',
     category: '',
+    sub_category: '',
     purchase_price: 0,
     sale_price: 0,
     mrp: 0,
@@ -140,6 +145,7 @@ export default function EditProductPage() {
         setFormData({
           ...data,
           plu: data.plu ?? '',
+          sub_category: data.sub_category ?? '',
           gst_enabled: typeof data.gst_enabled === 'boolean' ? data.gst_enabled : parseFloat(String(data.tax_rate ?? 0)) > 0,
         })
         setInitialIsActive(Boolean(data.is_active))
@@ -181,7 +187,7 @@ export default function EditProductPage() {
       if (res.ok) {
         const created = await res.json()
         setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
-        handleChange('category', created.name)
+        handleCategoryChange(created.name)
         setNewCategory({ name: '', description: '' })
         setShowAddCategoryModal(false)
       } else {
@@ -329,6 +335,13 @@ export default function EditProductPage() {
     clearFieldError(field)
   }
 
+  // A sub-category belongs to one category, so it goes when that changes.
+  const handleCategoryChange = (value: string) => {
+    setFormData(prev => ({ ...prev, category: value, sub_category: value === prev.category ? prev.sub_category : '' }))
+    clearFieldError('category')
+    clearFieldError('sub_category')
+  }
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -441,8 +454,8 @@ export default function EditProductPage() {
                   <Label htmlFor="category">Category</Label>
                   <SearchableSelect
                     value={formData.category}
-                    onValueChange={(value) => handleChange('category', value)}
-                    options={categories.map((cat) => ({ value: cat.name, label: cat.name }))}
+                    onValueChange={handleCategoryChange}
+                    options={categoryNameOptions(topLevelCategories(categories), formData.category)}
                     placeholder="Select category"
                     searchPlaceholder="Search categories..."
                     emptyMessage="No categories found"
@@ -452,6 +465,15 @@ export default function EditProductPage() {
                   />
                   <FieldError message={fieldErrors.category} />
                 </div>
+
+                <SubCategoryField
+                  categories={categories}
+                  category={formData.category}
+                  value={formData.sub_category}
+                  onChange={(name) => handleChange('sub_category', name)}
+                  onCreated={(created) => setCategories((prev) => [...prev, created])}
+                  error={fieldErrors.sub_category}
+                />
 
                 <Allow any="products.cost_price"><div className="space-y-2">
                   <Label htmlFor="purchase_price">Purchase Price</Label>

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { asArray } from '@/lib/utils'
+import { subCategoriesOf, topLevelCategories } from '@/lib/productCategories'
 import { DEFAULT_CATEGORY_NAME, pickDefaultCategoryName } from '@/lib/defaultCategories'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { accountingExportDateStamp, downloadCsv } from '@/lib/accountingExport'
@@ -24,6 +25,7 @@ const PRODUCT_IMPORT_HEADERS = [
   'Item Code',
   'PLU',
   'Category',
+  'Sub Category',
   'Unit',
   'HSN Code',
   'Purchase Price',
@@ -45,6 +47,7 @@ const PRODUCT_IMPORT_SAMPLE_ROW: (string | number)[] = [
   'ITEM001',
   '1',
   'General',
+  '',
   'PCS',
   '8471',
   100,
@@ -79,12 +82,16 @@ const UNIT_OPTIONS = [
   'ROLL',
 ] as const
 
+// Select items cannot have an empty value.
+const NO_SUB_CATEGORY = '__none__'
+
 type BulkRow = {
   key: string
   name: string
   sku: string
   item_code: string
   category: string
+  sub_category: string
   unit: string
   hsn_code: string
   purchase_price: string
@@ -97,6 +104,7 @@ type BulkRow = {
 interface Category {
   id: string
   name: string
+  parent_id?: string | null
 }
 
 export interface BulkCreateProductsDialogProps {
@@ -115,6 +123,7 @@ function newRow(category = DEFAULT_CATEGORY_NAME): BulkRow {
     sku: '',
     item_code: '',
     category,
+    sub_category: '',
     unit: 'PCS',
     hsn_code: '',
     purchase_price: '',
@@ -196,7 +205,7 @@ export default function BulkCreateProductsDialog({
         const list = asArray<Category>(data)
         if (cancelled) return
         setCategories(list)
-        const cat = pickDefaultCategoryName(list)
+        const cat = pickDefaultCategoryName(topLevelCategories(list))
         setDefaultCategory(cat)
         setRows((prev) => {
           if (prev.length === 1 && !prev[0].name.trim()) {
@@ -251,6 +260,7 @@ export default function BulkCreateProductsDialog({
         sku: row.sku.trim(),
         item_code: row.item_code.trim(),
         category: row.category.trim() || defaultCategory,
+        sub_category: row.sub_category,
         unit: row.unit || 'PCS',
         hsn_code: row.hsn_code.trim(),
         purchase_price: Number(row.purchase_price) || 0,
@@ -405,6 +415,7 @@ export default function BulkCreateProductsDialog({
                     <th className="p-2 font-medium min-w-[100px]">SKU</th>
                     <th className="p-2 font-medium min-w-[160px]">Item Code</th>
                     <th className="p-2 font-medium min-w-[120px]">Category</th>
+                    <th className="p-2 font-medium min-w-[130px]">Sub-category</th>
                     <th className="p-2 font-medium min-w-[90px]">Unit</th>
                     <th className="p-2 font-medium min-w-[90px]">HSN</th>
                     <Allow any="products.cost_price"><th className="p-2 font-medium min-w-[90px]">Purchase</th></Allow>
@@ -451,18 +462,39 @@ export default function BulkCreateProductsDialog({
                       <td className="p-1.5">
                         <Select
                           value={row.category || defaultCategory}
-                          onValueChange={(value) => updateRow(row.key, { category: value })}
+                          onValueChange={(value) => updateRow(row.key, { category: value, sub_category: '' })}
                         >
                           <SelectTrigger className="h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
                             {(categories.length
-                              ? categories.map((c) => c.name)
+                              ? Array.from(new Set(topLevelCategories(categories).map((c) => c.name)))
                               : [defaultCategory]
                             ).map((name) => (
                               <SelectItem key={name} value={name}>
                                 {name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      <td className="p-1.5">
+                        <Select
+                          value={row.sub_category || NO_SUB_CATEGORY}
+                          onValueChange={(value) =>
+                            updateRow(row.key, { sub_category: value === NO_SUB_CATEGORY ? '' : value })
+                          }
+                          disabled={subCategoriesOf(categories, row.category || defaultCategory).length === 0}
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={NO_SUB_CATEGORY}>None</SelectItem>
+                            {subCategoriesOf(categories, row.category || defaultCategory).map((c) => (
+                              <SelectItem key={c.id} value={c.name}>
+                                {c.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
